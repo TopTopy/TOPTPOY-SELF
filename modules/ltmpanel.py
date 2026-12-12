@@ -827,6 +827,19 @@ async def make_result(ev, text, kb, media=None):
             )
         except Exception as exc:
             print(f"[!] [LTMPANEL] GIF inline result fallback: {type(exc).__name__}: {exc}")
+            try:
+                from telethon.errors import FloodWaitError
+                from modules.anime_media import note_upload_flood
+                if isinstance(exc, FloodWaitError):
+                    note_upload_flood(getattr(exc, "seconds", 300) or 300)
+                else:
+                    # بعضی خطاها فقط اسم FloodWait دارند
+                    if "FloodWait" in type(exc).__name__ or "wait of" in str(exc):
+                        import re
+                        m = re.search(r"(\d+)\s*seconds?", str(exc))
+                        note_upload_flood(int(m.group(1)) if m else 300)
+            except Exception:
+                pass
     return ev.builder.article(title="پنل مدیریت", description="", text=text, buttons=kb, link_preview=False)
 
 

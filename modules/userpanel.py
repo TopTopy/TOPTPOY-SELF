@@ -98,21 +98,13 @@ def catch_active_chats(uid: int) -> list:
     return [c for c, d in get_catch_cfg(uid).items() if isinstance(d, dict) and d.get("status")]
 
 async def _edit(ev, text: str, kb, bot=None, media_key=None):
-    """ویرایش پنل از طریق edit_guard؛ خروجی وضعیت ویرایش است (OK/UNCHANGED/THROTTLED/FLOOD/ERROR)."""
-    media = None
-    if bot is not None and media_key:
-        try:
-            from modules.anime_media import media_for_send
-            media = await media_for_send(media_key)
-        except Exception as e:
-            print(f"[!] [USERPANEL] GIF lookup: {type(e).__name__}: {e}")
-            media = None
+    """ویرایش پنل از طریق edit_guard.
+
+    عمداً روی ویرایش‌های بعدی GIF/فایل نمی‌فرستیم تا UploadMedia باعث FloodWait نشود.
+    مدیا فقط موقع باز شدن اولیه‌ی اینلاین (make_result) استفاده می‌شود.
+    """
     status, info = await edit_guard.edit_callback(
-        ev, text, buttons=kb, file=media, link_preview=False, tag="userpanel")
-    if status == edit_guard.ERROR and media is not None:
-        # اگر GIF نشد، متن را بدون رسانه ویرایش کن (مثل قبل)
-        status, info = await edit_guard.edit_callback(
-            ev, text, buttons=kb, file=None, link_preview=False, tag="userpanel")
+        ev, text, buttons=kb, file=None, link_preview=False, tag="userpanel")
     if status == edit_guard.ERROR:
         print(f"[!] [USERPANEL] edit error: {type(info).__name__}: {info}")
     return status, info

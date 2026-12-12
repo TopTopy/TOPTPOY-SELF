@@ -30,6 +30,14 @@ _fern = None
 
 
 def fernet():
+    """کلید رمزنگاری پایدار برای سشن‌ها.
+
+    اولویت:
+    1) متغیر محیطی HOST_KEY
+    2) کلید ذخیره‌شده در PostgreSQL (ns=meta, k=host_key)
+    3) فایل data/host.key
+    4) تولید کلید جدید و ذخیره در DB + فایل
+    """
     global _fern
     if _fern is not None:
         return _fern
@@ -37,17 +45,65 @@ def fernet():
         from cryptography.fernet import Fernet
     except ImportError:
         return None
-    key = os.getenv("HOST_KEY", "").encode()
+
+    key = (os.getenv("HOST_KEY") or "").strip().encode()
+
+    if not key:
+        # از DB بخوان (بین دیپلوی‌ها پایدار است اگر DATABASE_URL باشد)
+        try:
+            rec = database().get("meta", "host_key", None)
+            if isinstance(rec, dict):
+                stored = (rec.get("key") or "").strip()
+            elif isinstance(rec, str):
+                stored = rec.strip()
+            else:
+                stored = ""
+            if stored:
+                key = stored.encode()
+                log.info("HOST_KEY loaded from database")
+        except Exception as exc:
+            log.warning("Could not load HOST_KEY from DB: %s", exc)
+
     if not key:
         kf = Path(os.getenv("DATA_DIR", "data")) / "host.key"
         if kf.exists():
-            key = kf.read_bytes()
-        else:
-            key = Fernet.generate_key()
+            key = kf.read_bytes().strip()
+            log.info("HOST_KEY loaded from %s", kf)
+
+    if not key:
+        key = Fernet.generate_key()
+        log.warning(
+            "New HOST_KEY generated. Set env HOST_KEY=%s to keep sessions across deploys.",
+            key.decode(),
+        )
+        # ذخیره در فایل
+        try:
+            kf = Path(os.getenv("DATA_DIR", "data")) / "host.key"
             kf.parent.mkdir(parents=True, exist_ok=True)
             kf.write_bytes(key)
-            log.warning("Local HOST_KEY generated at %s (dev only)", kf)
-    _fern = Fernet(key)
+        except Exception as exc:
+            log.warning("Could not write host.key file: %s", exc)
+        # ذخیره در DB
+        try:
+            database().put("meta", "host_key", {"key": key.decode()})
+            log.info("HOST_KEY saved to database")
+        except Exception as exc:
+            log.warning("Could not save HOST_KEY to DB: %s", exc)
+    else:
+        # اگر از env/file آمده، در DB هم همگام کن تا دیپلوی بعدی از DB بخواند
+        try:
+            database().put("meta", "host_key", {"key": key.decode() if isinstance(key, bytes) else key})
+        except Exception:
+            pass
+        try:
+            kf = Path(os.getenv("DATA_DIR", "data")) / "host.key"
+            if not kf.exists():
+                kf.parent.mkdir(parents=True, exist_ok=True)
+                kf.write_bytes(key if isinstance(key, bytes) else key.encode())
+        except Exception:
+            pass
+
+    _fern = Fernet(key if isinstance(key, bytes) else key.encode())
     return _fern
 
 

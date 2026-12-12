@@ -27,6 +27,8 @@ ASSET_FALLBACKS = {
     "welcome": ["welcome2", "meow", "automation"],
 }
 CACHE_DIR = Path("data/anime_gifs")
+ _UPLOAD_COOLDOWN_UNTIL = 0.0
+
 MEDIA_INDEX = CACHE_DIR / "tg_media_index.json"  # ذخیره دائمی file_id / Document
 MAX_DOWNLOAD_BYTES = 5 * 1024 * 1024
 _LOCKS = {}
@@ -160,16 +162,34 @@ def remember_telegram_media(key: str, message) -> None:
         print(f"[ANIME-MEDIA] persisted file_id for '{key}' (id={payload.get('id')})")
 
 
+def note_upload_flood(seconds: int = 300) -> None:
+    """بعد از FloodWait روی UploadMedia، تا چند دقیقه فایل خام نفرست."""
+    global _UPLOAD_COOLDOWN_UNTIL
+    import time as _time
+    try:
+        seconds = max(30, int(seconds))
+    except Exception:
+        seconds = 300
+    _UPLOAD_COOLDOWN_UNTIL = max(_UPLOAD_COOLDOWN_UNTIL, _time.time() + seconds)
+    print(f"[ANIME-MEDIA] upload cooldown {seconds}s (avoid FloodWait spam)")
+
+
 async def media_for_send(key):
-    """ارجاع تلگرام (file_id دائمی) اگر در دسترس باشد؛ وگرنه مسیر فایل محلی؛ اگر GIF خاموش است None."""
+    """ارجاع تلگرام (file_id دائمی) اگر در دسترس باشد؛ وگرنه مسیر فایل محلی؛ اگر GIF خاموش است None.
+
+    در زمان cooldown فقط file_id ذخیره‌شده برمی‌گردد تا UploadMedia تکراری نشود.
+    """
     if not gifs_enabled():
         return None
     _ensure_loaded()
-    # file_id ذخیره‌شده
+    # file_id ذخیره‌شده — بدون آپلود مجدد
     ref = _TG_MEDIA.get(key)
     if ref is not None:
         return ref
-    # دانلود / کش محلی
+    import time as _time
+    if _time.time() < _UPLOAD_COOLDOWN_UNTIL:
+        return None
+    # دانلود / کش محلی (اولین آپلود)
     path = await get_media(key)
     if path:
         return path
