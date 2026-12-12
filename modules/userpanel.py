@@ -184,7 +184,14 @@ def register_user_panel(bot, get_client, can_access):
                 else: await ev.answer(toast, alert=alert)
 
             if cmd == "sm":
-                text, kb = ltmpanel.build_self_manager_menu(owner, uid, ctx)
+                text, kb = ltmpanel.build_self_manager_menu(owner, uid, ctx, page=1)
+                return await show(text, kb)
+            if cmd == "sp":
+                try:
+                    page = int(a or "1")
+                except Exception:
+                    page = 1
+                text, kb = ltmpanel.build_self_manager_menu(owner, uid, ctx, page=page)
                 return await show(text, kb)
             if cmd == "acc":
                 text, kb = ltmpanel.build_account_page(owner, uid, ctx)

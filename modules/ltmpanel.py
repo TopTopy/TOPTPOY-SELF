@@ -198,15 +198,70 @@ def build_main(owner, uid, ctx=0):
     return text, kb
 
 
-def build_self_manager_menu(owner, uid, ctx=0):
-    kb = [
-        [_btn("🌐 عمومی", up._cb(owner, "cg", "p1", "", ctx), "b"),
-         _btn("🤖 خودکار", up._cb(owner, "cg", "p2", "", ctx), "b")],
-        [_btn("🎮 بازی", up._cb(owner, "cg", "p3", "", ctx), "b"),
-         _btn("🛡 امنیت و ظاهر", up._cb(owner, "cg", "p4", "", ctx), "b")],
-        [_btn("🔙 منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")],
-    ]
-    return BANNER_TEXT + "🎛 **مدیریت سلف‌بات**\n👇 یکی از بخش‌ها را انتخاب کن:", kb
+SELF_ITEMS_PER_PAGE = 10
+
+# ترتیب تخت قابلیت‌ها روی پنل مدیریت سلف (مثل پنل صفحه‌ای)
+SELF_MENU_ORDER = [
+    "ping", "info", "calc", "clock", "bio_clock",
+    "show", "reset", "autoreply", "self_repeat", "secretary",
+    "stay_online", "react_chat", "react_channels", "read_all", "fake_action",
+    "meow", "fish", "fridge", "catch", "autobat",
+    "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
+    "anti_login", "first_comment", "textmode", "tabchi", "welcome",
+]
+
+
+def _self_total_pages() -> int:
+    import math
+    return max(1, math.ceil(len(SELF_MENU_ORDER) / SELF_ITEMS_PER_PAGE))
+
+
+def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
+    """پنل تخت صفحه‌ای — ۱۰ دکمه در هر صفحه، دو تا در هر ردیف، با قبلی/بعدی."""
+    total = _self_total_pages()
+    try:
+        page = int(page)
+    except Exception:
+        page = 1
+    if page < 1:
+        page = 1
+    if page > total:
+        page = total
+
+    start = (page - 1) * SELF_ITEMS_PER_PAGE
+    chunk = SELF_MENU_ORDER[start:start + SELF_ITEMS_PER_PAGE]
+
+    kb = []
+    row = []
+    for fid in chunk:
+        f = FEATURES.get(fid)
+        if not f:
+            continue
+        # b = صفحه مبدا برای دکمه بازگشت داخل توضیح قابلیت
+        src_page = f.get("page", "p1")
+        row.append(_btn(f["label"], up._cb(owner, "desc", fid, src_page, ctx), "g"))
+        if len(row) == 2:
+            kb.append(row)
+            row = []
+    if row:
+        kb.append(row)
+
+    prev_p = total if page == 1 else page - 1
+    next_p = 1 if page == total else page + 1
+    kb.append([
+        _btn("قبلی", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
+        _btn(f"• {page}/{total} •", up._cb(owner, "noop", "", "", ctx), "b"),
+        _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
+    ])
+    kb.append([_btn("🔙 منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
+
+    text = (
+        BANNER_TEXT
+        + "🎛 **مدیریت سلف‌بات**\n"
+        + f"📄 صفحه {page} از {total}\n"
+        + "👇 یکی از قابلیت‌ها را انتخاب کن:"
+    )
+    return text, kb
 
 
 def build_page(owner, uid, ctx, key):
@@ -246,7 +301,7 @@ def build_page(owner, uid, ctx, key):
 def build_feature_page(owner, uid, ctx, feat_id, page):
     f = FEATURES.get(feat_id)
     if f is None:
-        return BANNER_TEXT + "⚠️ قابلیت پیدا نشد.", [[_btn("🔙 بازگشت", up._cb(owner, "cg", "p1", "", ctx), "r")]]
+        return BANNER_TEXT + "⚠️ قابلیت پیدا نشد.", [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
 
     back_page = f["page"]
     kb = []
@@ -265,7 +320,7 @@ def build_feature_page(owner, uid, ctx, feat_id, page):
     for label, cmd, a, b in f.get("nav", []):
         kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
 
-    kb.append([_btn("🔙 بازگشت", up._cb(owner, "cg", back_page, "", ctx), "r")])
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")])
     return BANNER_TEXT + f["desc"] + status, kb
 
 
