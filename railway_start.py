@@ -104,6 +104,17 @@ def main():
         print("    در Railway → Variables این‌ها را اضافه کن و Redeploy بزن.")
         sys.exit(1)
 
+        db_url = (
+        os.getenv("DATABASE_URL")
+        or os.getenv("DATABASE_PUBLIC_URL")
+        or os.getenv("POSTGRES_URL")
+        or ""
+    )
+    if db_url:
+        print("[+] Database: PostgreSQL (DATABASE_URL)")
+    else:
+        print("[!] DATABASE_URL نیست — از SQLite محلی استفاده می‌شود. برای Railway حتماً Postgres اضافه کن.")
+
     print("[+] Railway start → multi-session bot_manager via main.py")
     print(f"[+] PORT={os.getenv('PORT')} PANEL_URL={os.getenv('PANEL_URL', '')}")
     # اجرای main
