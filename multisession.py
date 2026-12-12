@@ -503,6 +503,7 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
             from modules.watch import is_watch_command, handle_command as watch_handle_command
             from modules.joinqueue import is_join_command, handle_command as join_handle_command
             from modules.autodelete import is_autodelete_command, handle_command as autodelete_handle_command
+            from modules.fun_edit import is_fun_edit_command, handle_command as fun_edit_handle_command
             from modules.backup import is_backup_command, handle_command as backup_handle_command
             from modules.extras import is_extras_command, handle_command as extras_handle_command
             for check, handler, name in (
@@ -515,6 +516,7 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
                 (is_watch_command, watch_handle_command, "watch"),
                 (is_join_command, join_handle_command, "join"),
                 (is_autodelete_command, autodelete_handle_command, "autodelete"),
+                (is_fun_edit_command, fun_edit_handle_command, "fun_edit"),
                 (is_backup_command, backup_handle_command, "backup"),
                 (is_extras_command, extras_handle_command, "extras"),
             ):
@@ -669,6 +671,11 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
     try:
         from modules.autodelete import attach as attach_autodelete
         attach_autodelete(client, user_id)
+        try:
+            from modules.fun_edit import attach as attach_fun_edit
+            attach_fun_edit(client, user_id)
+        except Exception as e:
+            print(f"[!] fun_edit attach: {e}")
     except Exception as e:
         print(f"[!] Autodelete attach error: {e}")
 

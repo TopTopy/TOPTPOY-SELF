@@ -27,6 +27,7 @@ from modules.tools import is_tools_command, handle_command as tools_handle_comma
 from modules.watch import attach as attach_watch, is_watch_command, handle_command as watch_handle_command
 from modules.joinqueue import is_join_command, handle_command as join_handle_command, attach as attach_join
 from modules.autodelete import attach as attach_autodelete, is_autodelete_command, handle_command as autodelete_handle_command
+from modules.fun_edit import attach as attach_fun_edit, is_fun_edit_command, handle_command as fun_edit_handle_command
 from modules.backup import is_backup_command, handle_command as backup_handle_command
 
 # configuration filenames
@@ -464,6 +465,7 @@ async def main():
     attach_watch(client, client.uid)
     attach_join(client, client.uid)
     attach_autodelete(client, client.uid)
+    attach_fun_edit(client, client.uid)
 
     @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
     async def _extras_command_h(ev):
@@ -478,6 +480,7 @@ async def main():
             (is_watch_command, watch_handle_command, "watch"),
             (is_join_command, join_handle_command, "join"),
             (is_autodelete_command, autodelete_handle_command, "autodelete"),
+            (is_fun_edit_command, fun_edit_handle_command, "fun_edit"),
             (is_backup_command, backup_handle_command, "backup"),
             (is_extras_command, extras_handle_command, "extras"),
         ]

@@ -157,12 +157,35 @@ FEATURES = {
     "first_comment": {"page": "p2", "label": "کامنت اول", "kind": "toggle",
                       "short": "کامنت خودکار زیر پست کانال‌های انتخابی",
                       "desc": "💬 **کامنت اول**\n\nزیر پست‌های جدید کانال‌های انتخابی، متن تنظیم‌شده را کامنت می‌کند.\nافزودن کانال: داخل کانال `.کامنتاول افزودن`\nمتن: `.کامنتاول متن 🔥`"},
-    "textmode": {"page": "p2", "label": "حالت متن", "kind": "nav",
+    "textmode": {"page": "p6", "label": "حالت متن", "kind": "nav",
                  "short": "بولد/ایتالیک/اسپویلر روی پیام‌های خروجی",
-                 "desc": "✍️ **حالت متن**\n\nپیام‌های خروجی را با استایل انتخابی فرمت می‌کند.\n`.حالت بولد` · `.حالت ایتالیک` · `.حالت اسپویلر` · `.حالت مونو` · `.حالت کد`\nخاموش: `.حالت خاموش`\nیک‌باره: `.بولد سلام` یا ریپلای + `.بولد`"},
+                 "desc": "✍️ **حالت متن**\n\nپیام‌های خروجی را با استایل انتخابی فرمت می‌کند.\nدکمه‌های زیر یا دستور `.حالت بولد` و ...",
+                 "nav": [("بولد", "tm", "بولد", ""), ("ایتالیک", "tm", "ایتالیک", ""), ("اسپویلر", "tm", "اسپویلر", ""), ("مونو", "tm", "مونو", ""), ("کد", "tm", "کد", ""), ("خاموش", "tm", "off", "")]},
     "tabchi": {"page": "p2", "label": "تبچی", "kind": "nav",
                "short": "ارسال همگانی بنر به گروه‌های انتخابی",
                "desc": "📣 **تبچی ساده**\n\n`.تبچی افزودن` داخل گروه · `.تبچی لیست`\n`.تبچی تاخیر 10` · `.تبچی ارسال متن بنر`\n`.تبچی توقف` · `.تبچی وضعیت`"},
+
+    # ── مرحله ۲: امنیت اجتماعی + ظاهر ──
+    "enemy": {"page": "p4", "label": "دشمن", "kind": "run",
+              "short": "لیست دشمن و پاسخ خودکار",
+              "desc": "🚫 **دشمن**\n\nافراد دشمن پاسخ خودکار می‌گیرند.\n`.دشمن افزودن` (ریپلای/آیدی)\n`.دشمن حذف` · `.دشمن لیست`\n`.دشمن متن ...`"},
+    "friend": {"page": "p4", "label": "دوست", "kind": "run",
+               "short": "معاف از قفل پیوی و عضویت اجباری",
+               "desc": "💚 **دوست**\n\nدوستان از قفل پیوی و عضویت اجباری معاف‌اند.\n`.دوست افزودن` (ریپلای/آیدی)\n`.دوست حذف` · `.دوست لیست`"},
+    "mute": {"page": "p4", "label": "سکوت", "kind": "run",
+             "short": "نادیده گرفتن پیام کاربر",
+             "desc": "🔇 **سکوت**\n\nپیام‌های کاربر ساکت برای تو حذف/نادیده می‌شود.\n`.سکوت افزودن` · `.سکوت حذف` · `.سکوت لیست`"},
+    "watch": {"page": "p4", "label": "رصد", "kind": "run",
+              "short": "رصد آنلاین/تایپ کاربر",
+              "desc": "📡 **رصد کاربر**\n\nوضعیت آنلاین، آفلاین و تایپ را به Saved می‌فرستد.\n`.رصد افزودن` (ریپلای/آیدی)\n`.رصد حذف` · `.رصد لیست`"},
+    "fun_edit": {"page": "p6", "label": "سرگرمی ویرایشی", "kind": "run",
+                 "short": "انیمیشن متن با ویرایش پیام",
+                 "desc": "✨ **سرگرمی ویرایشی**\n\n`.انیمیشن قلب` · `.انیمیشن رقص` · `.انیمیشن موج` · `.انیمیشن بار`\nیا کوتاه: `.قلب` · `.رقص`"},
+    "feed_cat": {"page": "p3", "label": "پیشی (غذا)", "kind": "nav",
+                 "short": "ماهی‌گیری با غذادادن به پیشی",
+                 "desc": "🐱 **پیشی / غذادادن**\n\nاز مسیر ماهی‌گیری با اکشن «غذا» استفاده کن.\nداخل چت بازی: پنل → ماهی → تنظیمات، یا دستور `/autofish feed`.",
+                 "nav": [("⚙️ تنظیمات ماهی", "ps", "fish", ""), ("📋 چت‌ها", "ls", "f", "0")]},
+
     "welcome": {"page": "p4", "label": "خوش‌آمدگویی", "kind": "nav",
                 "short": "خوش‌آمد به عضو جدید گروه‌های انتخابی",
                 "desc": "👋 **خوش‌آمدگویی**\n\nبرای گروه‌های انتخابی، به هر عضو جدید پیام خوش‌آمد می‌دهد.\nمتن با دستور `.خوشامد` تنظیم می‌شود.",
@@ -224,10 +247,11 @@ SELF_PAGE1_EXTRA = []  # رزرو
 SELF_MENU_ORDER = [
     # صفحه ۲+: خودکار، بازی، امنیت، ابزار، ظاهر
     "stay_online", "react_chat", "react_channels", "read_all", "fake_action", "autodelete",
-    "meow", "fish", "fridge", "catch", "autobat",
+    "meow", "fish", "fridge", "catch", "autobat", "feed_cat",
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
-    "anti_login", "first_comment", "tabchi", "welcome",
-    "calc", "weather", "stats", "story", "textmode",
+    "anti_login", "first_comment", "enemy", "friend", "mute", "watch",
+    "tabchi", "welcome",
+    "calc", "weather", "stats", "story", "textmode", "fun_edit",
 ]
 
 
@@ -823,6 +847,31 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         await _edit(ev, text, kb)
         return True
 
+
+    # ── حالت متن (انتخاب استایل) ──
+    if cmd == "tm":
+        from modules import textmode as tm
+        style = (a or "").strip()
+        if style in ("off", "خاموش", "0"):
+            tm.set_mode(uid, None, False)
+            msg = "✍️ حالت متن خاموش شد"
+        else:
+            # normalize
+            key = style
+            for k in tm.STYLES:
+                if k == style or k.startswith(style):
+                    key = k
+                    break
+            if key not in tm.STYLES:
+                await ev.answer("⚠️ استایل نامعتبر", alert=True)
+                return True
+            tm.set_mode(uid, key, True)
+            msg = f"✍️ حالت متن: {key}"
+        text, kb = build_feature_page(owner, uid, ctx, "textmode", "p6")
+        await _edit(ev, text, kb)
+        await ev.answer(msg)
+        return True
+
     if cmd != "tog":
         return False
     if a in ("meow", "fish", "catch", "autobat") and not ctx:
@@ -922,6 +971,71 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
             "لینک استوری را بفرست:\n"
             "`.استوری https://t.me/username/s/123`\n\n"
             "یا روی پیامی که لینک دارد ریپلای کن و `.استوری` بزن."
+        )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+
+    elif a == "enemy":
+        try:
+            s = extras.get_settings(uid) if hasattr(extras, "get_settings") else None
+            if s is None:
+                from modules.utils import load_json_setting
+                s = load_json_setting(f"extras_{uid}.json", default={})
+            ids = s.get("enemies") or []
+            body = "\n".join(f"• `{i}`" for i in ids) if ids else "لیست خالی است."
+        except Exception:
+            body = "برای مدیریت از دستورات استفاده کن."
+        text = BANNER_TEXT + "🚫 **دشمن**\n\n" + body + "\n\n`.دشمن افزودن` · `.دشمن حذف` · `.دشمن لیست` · `.دشمن متن ...`"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "friend":
+        try:
+            from modules.utils import load_json_setting
+            s = load_json_setting(f"extras_{uid}.json", default={})
+            ids = s.get("friends") or []
+            body = "\n".join(f"• `{i}`" for i in ids) if ids else "لیست خالی است."
+        except Exception:
+            body = "برای مدیریت از دستورات استفاده کن."
+        text = BANNER_TEXT + "💚 **دوست**\n\n" + body + "\n\n`.دوست افزودن` · `.دوست حذف` · `.دوست لیست`"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "mute":
+        try:
+            from modules.utils import load_json_setting
+            s = load_json_setting(f"extras_{uid}.json", default={})
+            ids = s.get("mutes") or []
+            body = "\n".join(f"• `{i}`" for i in ids) if ids else "لیست خالی است."
+        except Exception:
+            body = "برای مدیریت از دستورات استفاده کن."
+        text = BANNER_TEXT + "🔇 **سکوت**\n\n" + body + "\n\n`.سکوت افزودن` · `.سکوت حذف` · `.سکوت لیست`"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "watch":
+        try:
+            from modules.watch import get as wget
+            ids = (wget(uid).get("watch_users") or [])
+            body = "\n".join(f"• `{i}`" for i in ids) if ids else "کسی رصد نمی‌شود."
+        except Exception:
+            body = "برای مدیریت: `.رصد افزودن` / `.رصد لیست`"
+        text = BANNER_TEXT + "📡 **رصد**\n\n" + body + "\n\n`.رصد افزودن` · `.رصد حذف` · `.رصد لیست`"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "fun_edit":
+        text = BANNER_TEXT + (
+            "✨ **سرگرمی ویرایشی**\n\n"
+            "`.انیمیشن قلب` · `.انیمیشن رقص`\n"
+            "`.انیمیشن موج` · `.انیمیشن بار`\n"
+            "یا: `.قلب` · `.رقص`"
         )
         kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
         await _edit(ev, text, kb)
