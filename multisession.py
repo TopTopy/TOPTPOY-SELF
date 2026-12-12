@@ -331,14 +331,16 @@ def load_bot_data() -> dict:
 def save_bot_data(data_payload: dict) -> None:
     if not isinstance(data_payload, dict):
         raise TypeError("bot_data باید یک شیء از نوع dict باشد.")
+    # همیشه فایل + DB (تا اگر یکی نبود داده نپرد)
     try:
-        from cluster_db import get_db, using_postgres
-        if using_postgres():
-            get_db().put("bot_data", "main", data_payload)
-            return
+        _atomic_write_json(BOT_DATA_FILE, data_payload)
+    except Exception as file_err:
+        print(f"[!] ذخیره bot_data در فایل: {file_err}")
+    try:
+        from cluster_db import get_db
+        get_db().put("bot_data", "main", data_payload)
     except Exception as pg_err:
-        print(f"[!] ذخیره bot_data در PostgreSQL ناموفق، فایل محلی: {pg_err}")
-    _atomic_write_json(BOT_DATA_FILE, data_payload)
+        print(f"[!] ذخیره bot_data در PostgreSQL: {pg_err}")
 
 
 def is_admin(user_id: int, bot_config: dict) -> bool:
@@ -796,13 +798,22 @@ def persist_user_session(user_id: int, client: TelegramClient) -> bool:
         session_str = StringSession.save(client.session)
         if not session_str:
             return False
+        stored = session_str
+        encrypted = False
         try:
             from cluster import enc
-            stored = enc(session_str)
+            maybe = enc(session_str)
+            # فقط اگر واقعاً با dec برگردد قبول کن
+            from cluster import dec
+            if _validate_session_string(dec(maybe)):
+                stored = maybe
+                encrypted = True
         except Exception:
             stored = session_str
+            encrypted = False
         payload = {
             "sess": stored,
+            "enc": encrypted,
             "saved_at": time.time(),
             "user_id": int(user_id),
         }
@@ -810,10 +821,10 @@ def persist_user_session(user_id: int, client: TelegramClient) -> bool:
         get_db().put("sessions", str(user_id), payload)
         # همگام‌سازی فلگ در bot_data برای resume
         try:
-            async_not_needed = True
             data = load_bot_data()
             u = data.setdefault("users", {}).setdefault(str(user_id), {})
             u["has_session"] = True
+            u["active"] = True
             u["session_saved_at"] = payload["saved_at"]
             save_bot_data(data)
         except Exception as meta_err:
@@ -1000,46 +1011,84 @@ async def stop_user_client(user_id: int, logout: bool = False) -> bool:
     return True
 
 async def resume_all_sessions(main_config: dict) -> None:
+    """بازیابی سشن‌ها بعد از دیپلوی از bot_data + جدول sessions در Postgres."""
     proxy_options = get_proxy_kwargs(main_config)
     current_bot_config = load_bot_config()
     current_bot_data = load_bot_data()
-    registered_users = current_bot_data.get("users", {})
+    registered_users = dict(current_bot_data.get("users") or {})
+
+    # منبع دوم: همه‌ی سشن‌های ذخیره‌شده در DB (حتی اگر bot_data خالی باشد)
+    session_ids = set()
+    try:
+        from cluster_db import get_db, using_postgres
+        db = get_db()
+        print(f"[RESUME] DB kind={getattr(db, 'kind', '?')} postgres={using_postgres()}")
+        for k in db.keys("sessions"):
+            if str(k).isdigit():
+                session_ids.add(str(k))
+        print(f"[RESUME] sessions in DB: {len(session_ids)}")
+    except Exception as exc:
+        print(f"[RESUME] could not list DB sessions: {type(exc).__name__}: {exc}")
+
+    # کاربران از bot_data + هر کسی که سشن در DB دارد
+    all_ids = set(registered_users.keys()) | session_ids
+    # فقط فایل‌های لوکال
+    try:
+        ensure_environment_directories()
+        for path in SESSIONS_DIR.glob("session_*.session"):
+            stem = path.stem  # session_123
+            if stem.startswith("session_"):
+                uid = stem[len("session_"):]
+                if uid.isdigit():
+                    all_ids.add(uid)
+        for path in SESSIONS_DIR.glob("session_*.string"):
+            stem = path.stem
+            if stem.startswith("session_"):
+                uid = stem[len("session_"):]
+                if uid.isdigit():
+                    all_ids.add(uid)
+    except Exception as exc:
+        print(f"[RESUME] local session scan: {exc}")
+
+    print(f"[RESUME] Scanning {len(all_ids)} candidate user(s) "
+          f"(bot_data={len(registered_users)}, db_sessions={len(session_ids)})...")
+
     successful_resumes = 0
     skipped_users = 0
 
-    print(f"[RESUME] Scanning {len(registered_users)} registered user(s)...")
-    for user_id_str, user_record in registered_users.items():
+    for user_id_str in sorted(all_ids, key=lambda x: int(x) if str(x).isdigit() else 0):
         try:
             target_user_id = int(user_id_str)
-            owner_api_id, owner_api_hash = get_owner_api(current_bot_config)
-            api_id = owner_api_id or user_record.get("api_id")
-            api_hash = owner_api_hash or user_record.get("api_hash")
-            phone = user_record.get("phone")
-            is_active = user_record.get("active", False)
+            user_record = registered_users.get(user_id_str) or registered_users.get(str(target_user_id)) or {}
+            if not isinstance(user_record, dict):
+                user_record = {}
 
-            if not is_active:
+            # اگر سشن ذخیره‌شده داریم، حتی با active=False هم تلاش می‌کنیم
+            has_sess = user_has_stored_session(target_user_id)
+            if not has_sess:
+                print(f"[RESUME] skip {target_user_id}: no stored session")
                 skipped_users += 1
                 continue
 
-            if not api_id or not api_hash or not phone:
-                print(f"[!] Session {target_user_id} is marked active but required account/API data is missing; marking inactive.")
-                await _mark_user_inactive(target_user_id)
+            # API مالک
+            api_id, api_hash = get_owner_api(current_bot_config)
+            if not api_id or not api_hash:
+                api_id = user_record.get("api_id") or current_bot_config.get("api_id")
+                api_hash = user_record.get("api_hash") or current_bot_config.get("api_hash")
+            if not api_id or not api_hash:
+                print(f"[RESUME] skip {target_user_id}: missing api_id/hash")
                 skipped_users += 1
                 continue
 
-            # ⚠️ قبلاً اینجا هر کاربری که دسترسی نداشت (مثلاً اشتراکش تموم شده بود یا ادمین از وایت‌لیست
-            # حذفش کرده بود) خودکار به وایت‌لیست دائمی اضافه می‌شد! حالا فقط رد می‌شه.
+            # دسترسی: ادمین یا اشتراک/وایت‌لیست؛ اگر سشن هست و قبلا active بوده ادامه بده
             if not can_user_access(target_user_id, current_bot_config, current_bot_data):
-                print(f"[i] Skipping user {target_user_id}: no access (subscription expired / not whitelisted).")
-                await _mark_user_inactive(target_user_id)
-                skipped_users += 1
-                continue
-
-            if not user_has_stored_session(target_user_id):
-                print(f"[!] No stored session (DB/file) for active user {target_user_id}; marking inactive.")
-                await _mark_user_inactive(target_user_id)
-                skipped_users += 1
-                continue
+                # اگر فقط سشن در DB هست و کاربر در bot_data نیست، باز هم سعی می‌کنیم آنلاین کنیم
+                # مگر mode=private و whitelist خالی و ادمین نباشد
+                mode = current_bot_config.get("mode", "private")
+                if mode == "private" and not is_admin(target_user_id, current_bot_config):
+                    print(f"[RESUME] skip {target_user_id}: no access (private mode)")
+                    skipped_users += 1
+                    continue
 
             is_ok, message = await start_user_client(
                 target_user_id, api_id, api_hash, proxy_options,
@@ -1047,21 +1096,39 @@ async def resume_all_sessions(main_config: dict) -> None:
                 system_version=user_record.get("system_version"),
                 app_version=user_record.get("app_version"),
                 lang_code=user_record.get("lang_code", "en"),
-                system_lang_code=user_record.get("system_lang_code", "en")
+                system_lang_code=user_record.get("system_lang_code", "en"),
             )
             if is_ok:
                 successful_resumes += 1
+                # اطمینان از ثبت در bot_data
+                async with get_bot_data_lock():
+                    bd = load_bot_data()
+                    u = bd.setdefault("users", {}).setdefault(str(target_user_id), {})
+                    u["active"] = True
+                    u["has_session"] = True
+                    if user_record:
+                        for k, v in user_record.items():
+                            u.setdefault(k, v)
+                    save_bot_data(bd)
                 print(f"[+] Resumed session for user {target_user_id}")
             else:
                 print(f"[!] Resume failed for user {target_user_id}: {message}")
-                # فقط سشن نامعتبر/لاگ‌اوت‌شده را غیرفعال می‌کنیم؛ خطای موقت شبکه، فعال بودن را عوض نمی‌کند
                 if last_start_failure.pop(target_user_id, None) == "unauthorized":
                     await _mark_user_inactive(target_user_id)
+                    # سشن مرده را پاک کن تا دفعه بعد تلاش الکی نباشد
+                    try:
+                        clear_persisted_session(target_user_id)
+                    except Exception:
+                        pass
+                skipped_users += 1
         except Exception as e:
             print(f"[!] Exception during session resume for {user_id_str}: {e}")
-        # 🆕 تاخیر ۳ ثانیه‌ای بین هر کاربر (جلوگیری از rate limit تلگرام)
-        await asyncio.sleep(3)
+            skipped_users += 1
+        await asyncio.sleep(2)
+
     print(f"[+] MultiSession: Resumed {successful_resumes} session(s), skipped {skipped_users}.")
+
+
 
 async def _mark_user_inactive(user_id: int) -> None:
     async with get_bot_data_lock():
