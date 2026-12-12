@@ -200,6 +200,16 @@ FEATURES = {
     "translate": {"page": "p5", "label": "ترجمه", "kind": "run",
                   "short": "ترجمه متن",
                   "desc": "🌐 **ترجمه**\n\n`.ترجمه متن` یا ریپلای + `.ترجمه`\nمثال: `.ترجمه en سلام`"},
+
+    "wallet": {"page": "p5", "label": "ولت", "kind": "run",
+               "short": "موجودی TON/TRX/ETH/BTC",
+               "desc": "💼 **ولت**\n\n`.ولت TON آدرس` · `.ولت TRX آدرس`\n`.ولت ETH آدرس` · `.ولت BTC آدرس`\n`.ولت ذخیره نام آدرس` · `.ولت لیست`"},
+    "gifts": {"page": "p5", "label": "گیفت تلگرام", "kind": "run",
+              "short": "لیست گیفت‌های حساب",
+              "desc": "🎁 **گیفت**\n\n`.گیفت` — لیست گیفت‌های ذخیره‌شده حساب خودت"},
+    "digikala": {"page": "p5", "label": "دیجی‌کالا", "kind": "run",
+                 "short": "استعلام قیمت کالا",
+                 "desc": "🛒 **دیجی‌کالا**\n\n`.دیجی 12345678` یا لینک محصول"},
     "news": {"page": "p5", "label": "اخبار", "kind": "run",
              "short": "اخبار تکنولوژی و کریپتو",
              "desc": "📰 **اخبار**\n\n`.اخبار` · `.اخبار کریپتو` · `.اخبار تکنولوژی`"},
@@ -270,7 +280,7 @@ SELF_MENU_ORDER = [
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
     "anti_login", "first_comment", "enemy", "friend", "mute", "watch",
     "welcome",
-    "calc", "weather", "rates", "crypto", "translate", "news", "stats", "story",
+    "calc", "weather", "rates", "crypto", "wallet", "gifts", "digikala", "translate", "news", "stats", "story",
     "textmode", "fun_edit",
 ]
 
@@ -1125,6 +1135,34 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         return True
     elif a == "news":
         text = BANNER_TEXT + "📰 **اخبار**\n\n`.اخبار` · `.اخبار کریپتو` · `.اخبار تکنولوژی`"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+
+    elif a == "wallet":
+        text = BANNER_TEXT + (
+            "💼 **ولت**\n\n"
+            "`.ولت TON <آدرس>`\n`.ولت TRX <آدرس>`\n"
+            "`.ولت ETH <آدرس>`\n`.ولت BTC <آدرس>`\n\n"
+            "`.ولت ذخیره نام آدرس` · `.ولت لیست`"
+        )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "gifts":
+        text = BANNER_TEXT + "🎁 **گیفت تلگرام**\n\nدستور: `.گیفت`\nلیست گیفت‌های ذخیره‌شده حساب خودت."
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "digikala":
+        text = BANNER_TEXT + (
+            "🛒 **دیجی‌کالا**\n\n"
+            "`.دیجی 12345678`\n"
+            "یا لینک محصول دیجی‌کالا"
+        )
         kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
         await _edit(ev, text, kb)
         await ev.answer()
