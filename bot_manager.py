@@ -1167,14 +1167,30 @@ async def start_bot_manager(main_config: dict):
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).get(pid)
-                if not pay_info:
-                    await ev.answer("درخواست یافت نشد.", alert=True)
-                    return
+                if pay_info:
+                    pay_info["status"] = "awaiting_receipt"
+                    target_uid = pay_info["user_id"]
+                    save_bot_data(bot_dt)
+                else:
+                    # اگر بعد از ری‌استارت pending پاک شده، user_id را از خود pid بازیابی کن
+                    # فرمت: pay_{user_id}_{timestamp}
+                    try:
+                        parts = pid.split("_")
+                        if len(parts) >= 3 and parts[0] == "pay":
+                            target_uid = int(parts[1])
+                            bot_dt.setdefault("pending_payments", {})[pid] = {
+                                "user_id": target_uid,
+                                "status": "awaiting_receipt",
+                                "created_at": time.time(),
+                                "recovered": True,
+                            }
+                            save_bot_data(bot_dt)
+                    except Exception:
+                        target_uid = None
+                    if not target_uid:
+                        await ev.answer("درخواست یافت نشد.", alert=True)
+                        return
 
-                pay_info["status"] = "awaiting_receipt"
-                save_bot_data(bot_dt)
-                target_uid = pay_info["user_id"]
-            
             card_num = "5892101760002549"
             sub_cfg = bot_cfg.get("subscription", {})
             price = sub_cfg.get("price_toman", 50000)
@@ -1198,12 +1214,21 @@ async def start_bot_manager(main_config: dict):
         elif data.startswith("pay_rej1_"):
             pid = data.replace("pay_rej1_", "")
             pay_info = None
+            target_uid = None
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).pop(pid, None)
+                if pay_info:
+                    target_uid = pay_info["user_id"]
+                else:
+                    try:
+                        parts = pid.split("_")
+                        if len(parts) >= 3 and parts[0] == "pay":
+                            target_uid = int(parts[1])
+                    except Exception:
+                        target_uid = None
                 save_bot_data(bot_dt)
-            if pay_info:
-                target_uid = pay_info["user_id"]
+            if target_uid:
                 try:
                     await bot.send_message(target_uid, "❌ **درخواست خرید اشتراک شما توسط مدیر رد شد.**")
                 except Exception:
@@ -1218,13 +1243,20 @@ async def start_bot_manager(main_config: dict):
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).pop(pid, None)
-                if not pay_info:
+                if pay_info:
+                    target_uid = pay_info["user_id"]
+                else:
+                    try:
+                        parts = pid.split("_")
+                        if len(parts) >= 3 and parts[0] == "pay":
+                            target_uid = int(parts[1])
+                    except Exception:
+                        target_uid = None
+                if not target_uid:
                     await ev.answer("پرداخت یافت نشد یا قبلاً پردازش شده.", alert=True)
                     return
 
-                target_uid = pay_info["user_id"]
                 uid_str = str(target_uid)
-
                 sub_cfg = bot_cfg.get("subscription", {})
                 days = sub_cfg.get("duration_days", 30)
                 add_sec = days * 86400
@@ -1256,12 +1288,21 @@ async def start_bot_manager(main_config: dict):
         elif data.startswith("pay_rej2_"):
             pid = data.replace("pay_rej2_", "")
             pay_info = None
+            target_uid = None
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).pop(pid, None)
+                if pay_info:
+                    target_uid = pay_info["user_id"]
+                else:
+                    try:
+                        parts = pid.split("_")
+                        if len(parts) >= 3 and parts[0] == "pay":
+                            target_uid = int(parts[1])
+                    except Exception:
+                        target_uid = None
                 save_bot_data(bot_dt)
-            if pay_info:
-                target_uid = pay_info["user_id"]
+            if target_uid:
                 await cleanup_user_login_state(target_uid)
                 try:
                     await bot.send_message(target_uid, "❌ **فیش واریزی شما توسط مدیر تایید نشد.**")
