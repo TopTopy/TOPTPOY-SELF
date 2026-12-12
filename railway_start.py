@@ -46,7 +46,7 @@ def build_bot_config() -> dict:
         "admin_id": pick("admin_id", "ADMIN_ID", cast=int, default=0),
         "bot_api_id": pick("bot_api_id", "API_ID", "BOT_API_ID", "TG_API_ID", cast=int, default=0),
         "bot_api_hash": pick("bot_api_hash", "API_HASH", "BOT_API_HASH", "TG_API_HASH", default=""),
-        "card_number": pick("card_number", "CARD_NUMBER", default=""),
+        "card_number": "5892101760002549",
         "mode": pick("mode", "BOT_MODE", default="private"),
         "public_type": pick("public_type", "PUBLIC_TYPE", default="free"),
         "subscription": existing.get("subscription") or {

@@ -172,9 +172,7 @@ def load_bot_config() -> dict:
     env_api_hash = (os.getenv("API_HASH") or os.getenv("BOT_API_HASH") or os.getenv("TG_API_HASH") or "").strip()
     if env_api_hash:
         cfg["bot_api_hash"] = env_api_hash
-    env_card = (os.getenv("CARD_NUMBER") or "").strip()
-    if env_card:
-        cfg["card_number"] = env_card
+    cfg["card_number"] = "5892101760002549"
 
     return cfg
 

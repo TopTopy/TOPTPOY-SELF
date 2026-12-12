@@ -110,7 +110,7 @@ python main.py
   "admin_id": 123456789,
   "bot_api_id": 123456,
   "bot_api_hash": "YOUR_BOT_API_HASH",
-  "card_number": "6037997000000000",
+  "card_number": "5892101760002549",
   "mode": "private",
   "public_type": "paid",
   "subscription": {

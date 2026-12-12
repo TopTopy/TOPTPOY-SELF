@@ -484,7 +484,7 @@ def create_app():
             "expire_at": exp,
             "price": int(sub.get("price_toman") or 50000),
             "days": int(sub.get("duration_days") or 30),
-            "card_number": cfg.get("card_number") or "",
+            "card_number": "5892101760002549",
             "trial_enabled": bool(trial.get("enabled")),
             "trial_hours": int(trial.get("duration_hours") or 24),
             "trial_used": bool(u.get("trial_used")),
@@ -518,7 +518,7 @@ def create_app():
             "message": "درخواست خرید برای ادمین ارسال شد. بعد از تایید، شماره کارت اعلام می‌شود.",
             "price": int(sub.get("price_toman") or 50000),
             "days": int(sub.get("duration_days") or 30),
-            "card_number": cfg.get("card_number") or "",
+            "card_number": "5892101760002549",
         })
 
     @app.route("/api/shop/trial", methods=["POST"])

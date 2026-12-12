@@ -1175,7 +1175,7 @@ async def start_bot_manager(main_config: dict):
                 save_bot_data(bot_dt)
                 target_uid = pay_info["user_id"]
             
-            card_num = bot_cfg.get("card_number", "6037997000000000")
+            card_num = "5892101760002549"
             sub_cfg = bot_cfg.get("subscription", {})
             price = sub_cfg.get("price_toman", 50000)
 
