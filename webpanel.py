@@ -110,9 +110,17 @@ def _hb_ago(hb) -> str:
 
 
 def _extras_state(uid: int) -> dict:
-    from modules import extras
-    extras._cache.pop(int(uid), None)
-    return extras.get(int(uid))
+    try:
+        from modules import extras
+        extras._cache.pop(int(uid), None)
+        s = extras.get(int(uid))
+        if not isinstance(s, dict):
+            return {"flags": {}}
+        s.setdefault("flags", {})
+        return s
+    except Exception as e:
+        log.exception("extras_state(%s): %s", uid, e)
+        return {"flags": {}}
 
 
 def _log(uid, kind, msg):
@@ -145,6 +153,18 @@ def create_app():
     def _require_admin():
         return bool(session.get("admin"))
 
+    @app.errorhandler(Exception)
+    def _handle_exception(err):
+        log.exception("webpanel error: %s", err)
+        # JSON for API routes
+        if request.path.startswith("/api/"):
+            return jsonify({"ok": False, "error": type(err).__name__, "message": str(err)}), 500
+        return (
+            f"<html dir=rtl><body style='font-family:sans-serif;background:#111;color:#eee;padding:24px'>"
+            f"<h2>خطای داخلی وب‌پنل</h2><pre style='white-space:pre-wrap'>{type(err).__name__}: {err}</pre>"
+            f"<p><a href='/login' style='color:#8b5cf6'>بازگشت به ورود</a></p></body></html>"
+        ), 500
+
     @app.route("/static/<path:filename>")
     def static_files(filename):
         return send_from_directory(app.static_folder, filename)
@@ -154,15 +174,40 @@ def create_app():
         uid = _require_user()
         if not uid:
             return redirect(url_for("login"))
-        import cluster
 
-        rec = cluster.get_user(uid)
-        st = cluster.user_state(rec)
-        nodes = cluster.nodes_info()
-        node_id = rec.get("node")
-        node_info = nodes.get(int(node_id), {}) if node_id is not None else {}
+        rec, st, node_id, node_info = {}, "pending", None, {}
+        try:
+            import cluster
+            rec = cluster.get_user(uid) or {}
+            st = cluster.user_state(rec)
+            nodes = cluster.nodes_info() or {}
+            node_id = rec.get("node")
+            if node_id is not None:
+                try:
+                    node_info = nodes.get(int(node_id), {}) or {}
+                except Exception:
+                    node_info = {}
+        except Exception as e:
+            log.exception("cluster read for dashboard: %s", e)
+            # fallback: وضعیت از bot_data
+            try:
+                from multisession import load_bot_data, load_bot_config, is_admin
+                bd = load_bot_data()
+                u = (bd.get("users") or {}).get(str(uid), {})
+                exp = u.get("subscription_expire", 0)
+                if is_admin(uid, load_bot_config()):
+                    st = "active"
+                elif exp == -1 or (isinstance(exp, (int, float)) and exp > time.time()):
+                    st = "active"
+                else:
+                    st = "expired"
+                rec = {"expire_at": exp if exp not in (0, None, -1) else None}
+            except Exception:
+                st = "pending"
+
         s = _extras_state(uid)
-        flags = {k: bool(s["flags"].get(k)) for k, _ in TOGGLE_FLAGS}
+        flags_map = s.get("flags") if isinstance(s.get("flags"), dict) else {}
+        flags = {k: bool(flags_map.get(k)) for k, _ in TOGGLE_FLAGS}
 
         return render_template(
             "dashboard.html",

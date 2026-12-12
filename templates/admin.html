@@ -127,7 +127,7 @@
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const nodes = {{ nodes.keys()|list|tojson }};
+const nodes = {{ (nodes.keys()|list if nodes else [])|tojson }};
 function toast(m){const el=document.getElementById('toast');el.textContent=m;el.style.display='block';setTimeout(()=>el.style.display='none',2200)}
 async function act(uid,action,extra){
   const body=Object.assign({uid,action},extra||{});
