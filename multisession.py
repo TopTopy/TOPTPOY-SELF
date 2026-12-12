@@ -135,6 +135,7 @@ def ensure_environment_directories() -> None:
             pass
 
 def load_bot_config() -> dict:
+    """خواندن bot_config؛ مقادیر Railway/env روی فایل اولویت دارند."""
     ensure_environment_directories()
     if not BOT_CONFIG_FILE.exists():
         if EXAMPLE_BOT_CONFIG_FILE.exists():
@@ -145,10 +146,37 @@ def load_bot_config() -> dict:
             sys.exit(1)
     try:
         with open(BOT_CONFIG_FILE, "r", encoding="utf-8") as file_stream:
-            return json.load(file_stream)
+            cfg = json.load(file_stream)
+        if not isinstance(cfg, dict):
+            cfg = {}
     except Exception as config_err:
         print(f"[!] Critical Error: Could not read '{BOT_CONFIG_FILE}': {config_err}")
         sys.exit(1)
+
+    # اولویت با متغیرهای محیطی (Railway)
+    env_token = (os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+    if env_token:
+        cfg["bot_token"] = env_token
+    env_admin = (os.getenv("ADMIN_ID") or "").strip()
+    if env_admin:
+        try:
+            cfg["admin_id"] = int(env_admin)
+        except ValueError:
+            pass
+    env_api_id = (os.getenv("API_ID") or os.getenv("BOT_API_ID") or os.getenv("TG_API_ID") or "").strip()
+    if env_api_id:
+        try:
+            cfg["bot_api_id"] = int(env_api_id)
+        except ValueError:
+            pass
+    env_api_hash = (os.getenv("API_HASH") or os.getenv("BOT_API_HASH") or os.getenv("TG_API_HASH") or "").strip()
+    if env_api_hash:
+        cfg["bot_api_hash"] = env_api_hash
+    env_card = (os.getenv("CARD_NUMBER") or "").strip()
+    if env_card:
+        cfg["card_number"] = env_card
+
+    return cfg
 
 def _atomic_write_json(path: Path, payload: dict) -> None:
     """Atomically persist JSON using a unique temporary file.
