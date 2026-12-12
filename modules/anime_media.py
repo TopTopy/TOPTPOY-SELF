@@ -27,7 +27,7 @@ ASSET_FALLBACKS = {
     "welcome": ["welcome2", "meow", "automation"],
 }
 CACHE_DIR = Path("data/anime_gifs")
- _UPLOAD_COOLDOWN_UNTIL = 0.0
+_UPLOAD_COOLDOWN_UNTIL = 0.0
 
 MEDIA_INDEX = CACHE_DIR / "tg_media_index.json"  # ذخیره دائمی file_id / Document
 MAX_DOWNLOAD_BYTES = 5 * 1024 * 1024
