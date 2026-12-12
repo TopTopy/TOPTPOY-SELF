@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path
 
 from telethon import TelegramClient, events, Button
+from telethon.sessions import StringSession
 from telethon.tl.types import MessageMediaContact
 from telethon.errors import (
     SessionPasswordNeededError,
@@ -741,6 +742,44 @@ async def notify_admin_receipt(bot: TelegramClient, payment_id: str, user_id: in
     except Exception as e:
         print(f"[!] Error forwarding receipt to admin: {e}")
 
+async def _start_management_bot(api_id, api_hash, bot_token, proxy_kwargs):
+    """سشن ربات مدیریت را از Postgres برمی‌دارد تا هر دیپلوی دوباره ImportBotAuthorization نزند."""
+    saved = ""
+    try:
+        from cluster_db import get_db
+        rec = get_db().get("runtime", "management_bot", None)
+        if isinstance(rec, dict):
+            saved = rec.get("session") or ""
+        elif isinstance(rec, str):
+            saved = rec
+    except Exception as exc:
+        print(f"[!] load management bot session: {type(exc).__name__}: {exc}")
+
+    session = StringSession(saved) if saved else StringSession()
+    bot = TelegramClient(session, int(api_id), api_hash, **proxy_kwargs)
+    await bot.connect()
+    if await bot.is_user_authorized():
+        print("[+] Management bot session restored from Postgres")
+    else:
+        while True:
+            try:
+                await bot.start(bot_token=bot_token)
+                break
+            except FloodWaitError as exc:
+                wait = int(getattr(exc, "seconds", 60) or 60)
+                print(f"[!] Bot login FloodWait {wait}s. Process stays up and retries after the wait. Do not redeploy.")
+                await asyncio.sleep(wait + 3)
+    try:
+        fresh = StringSession.save(bot.session)
+        if fresh:
+            from cluster_db import get_db
+            get_db().put("runtime", "management_bot", {"session": fresh, "saved_at": time.time()})
+            print("[+] Management bot session saved to Postgres")
+    except Exception as exc:
+        print(f"[!] save management bot session: {type(exc).__name__}: {exc}")
+    return bot
+
+
 async def start_bot_manager(main_config: dict):
     global bot_client_instance
     ensure_environment_directories()
@@ -759,9 +798,8 @@ async def start_bot_manager(main_config: dict):
         sys.exit(1)
 
     proxy_kwargs = get_proxy_kwargs(main_config)
-    
-    bot = TelegramClient("sessions/bot_session", bot_api_id, bot_api_hash, **proxy_kwargs)
-    await bot.start(bot_token=bot_token)
+
+    bot = await _start_management_bot(bot_api_id, bot_api_hash, bot_token, proxy_kwargs)
     bot_client_instance = bot
 
     me = await bot.get_me()
