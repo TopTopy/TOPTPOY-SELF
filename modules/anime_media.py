@@ -8,6 +8,7 @@ import asyncio
 import base64
 import os
 import json
+import random
 import tempfile
 import time
 import urllib.request
@@ -285,24 +286,20 @@ async def get_media(key):
                 pass
 
 
+# گیف‌هایی که داخل مدیریت سلف رندوم می‌شوند؛ دو گیف صفحه ولکام جدا هستند
+FEATURE_GIF_KEYS = ("clock", "automation", "meow", "fish", "fridge")
+
+
+def random_feature_gif() -> str:
+    return random.choice(FEATURE_GIF_KEYS)
+
+
 def panel_media_key(command, a="", b=""):
-    """Choose an anime GIF for the currently displayed panel section."""
-    if command in ("mn", "acc"):
+    """صفحه اصلی ولکام است؛ داخل مدیریت سلف هر صفحه/قابلیت یک گیف رندوم غیرولکام."""
+    if command in ("mn", "acc", "cl"):
         return "welcome"
-    if command == "sm":
-        return "automation"
-    if command == "cg":
-        return {"p1": "clock", "p2": "automation", "p3": "fish", "p4": "meow"}.get(a, "welcome")
-    if command in ("desc", "tog"):
-        if a in ("clock", "bio_clock"):
-            return "clock"
-        if a == "fish":
-            return "fish"
-        if a == "fridge":
-            return "fridge"
-        if a in ("meow", "catch"):
-            return "meow"
-        return "automation"
+    if command in ("sm", "sp", "ss", "desc", "tog", "cg", "cf"):
+        return random_feature_gif()
     return "welcome"
 
 
