@@ -191,6 +191,23 @@ def create_app():
     def login():
         error = None
         uid_val = ""
+        # ورود مستقیم از لینک ربات: /login?uid=123&code=...
+        if request.method == "GET":
+            q_uid = request.args.get("uid", "").strip()
+            q_code = request.args.get("code", "").strip()
+            if q_uid and q_code:
+                try:
+                    uid = int(q_uid)
+                except Exception:
+                    uid = 0
+                if uid and check_code(uid, q_code):
+                    session["uid"] = uid
+                    session.pop("admin", None)
+                    session.permanent = True
+                    _log(uid, "auth", "ورود مستقیم از لینک ربات")
+                    return redirect(url_for("index"))
+                error = "لینک ورود نامعتبر یا منقضی است. از ربات دوباره «وب‌پنل» را بزن."
+                uid_val = q_uid
         if request.method == "POST":
             try:
                 uid = int(request.form.get("uid", "0"))
@@ -383,7 +400,135 @@ def create_app():
         _log(uid, "list", f"{kind} {action}: {item_id}")
         return jsonify({"ok": True, "items": ids})
 
+
+    @app.route("/api/shop", methods=["GET"])
+    def api_shop_info():
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        from multisession import load_bot_config, load_bot_data, is_admin
+        cfg = load_bot_config()
+        data = load_bot_data()
+        u = (data.get("users") or {}).get(str(uid), {})
+        sub = cfg.get("subscription") or {}
+        trial = cfg.get("trial") or {}
+        exp = u.get("subscription_expire", 0)
+        now = time.time()
+        if is_admin(uid, cfg):
+            status = "admin"
+            expire_str = "نامحدود (ادمین)"
+        elif exp == -1:
+            status = "permanent"
+            expire_str = "دائم"
+        elif isinstance(exp, (int, float)) and exp > now:
+            status = "active"
+            expire_str = _fmt_expire(exp)
+        else:
+            status = "expired"
+            expire_str = "منقضی / بدون اشتراک"
+        running = False
+        try:
+            from multisession import active_user_clients
+            running = int(uid) in getattr(active_user_clients, "keys", lambda: [])() or int(uid) in (active_user_clients or {})
+        except Exception:
+            running = False
+        return jsonify({
+            "ok": True,
+            "status": status,
+            "expire_str": expire_str,
+            "expire_at": exp,
+            "price": int(sub.get("price_toman") or 50000),
+            "days": int(sub.get("duration_days") or 30),
+            "card_number": cfg.get("card_number") or "",
+            "trial_enabled": bool(trial.get("enabled")),
+            "trial_hours": int(trial.get("duration_hours") or 24),
+            "trial_used": bool(u.get("trial_used")),
+            "running": running,
+        })
+
+    @app.route("/api/shop/buy", methods=["POST"])
+    def api_shop_buy():
+        """ثبت درخواست خرید اشتراک (همان جریان ربات)."""
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        import time as _t
+        from multisession import load_bot_data, save_bot_data, get_bot_data_lock, load_bot_config
+        # get_bot_data_lock is async — use simple load/save under note that bot also locks
+        pid = f"pay_{uid}_{int(_t.time())}"
+        data = load_bot_data()
+        data.setdefault("pending_payments", {})[pid] = {
+            "user_id": int(uid),
+            "status": "awaiting_admin_approval",
+            "created_at": _t.time(),
+            "source": "webpanel",
+        }
+        save_bot_data(data)
+        cfg = load_bot_config()
+        sub = cfg.get("subscription") or {}
+        _log(uid, "shop", f"درخواست خرید #{pid}")
+        return jsonify({
+            "ok": True,
+            "payment_id": pid,
+            "message": "درخواست خرید برای ادمین ارسال شد. بعد از تایید، شماره کارت اعلام می‌شود.",
+            "price": int(sub.get("price_toman") or 50000),
+            "days": int(sub.get("duration_days") or 30),
+            "card_number": cfg.get("card_number") or "",
+        })
+
+    @app.route("/api/shop/trial", methods=["POST"])
+    def api_shop_trial():
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        import time as _t
+        from multisession import load_bot_config, load_bot_data, save_bot_data, is_admin
+        cfg = load_bot_config()
+        trial = cfg.get("trial") or {}
+        if not trial.get("enabled"):
+            return jsonify({"ok": False, "error": "trial_disabled"}), 400
+        data = load_bot_data()
+        u = data.setdefault("users", {}).setdefault(str(uid), {})
+        if u.get("trial_used") and not is_admin(uid, cfg):
+            return jsonify({"ok": False, "error": "trial_used"}), 400
+        hours = int(trial.get("duration_hours") or 24)
+        now = _t.time()
+        base = max(float(u.get("subscription_expire") or 0), now)
+        u["subscription_expire"] = base + hours * 3600
+        u["trial_used"] = True
+        save_bot_data(data)
+        _log(uid, "shop", f"فعال‌سازی تست {hours}h")
+        return jsonify({"ok": True, "expire_at": u["subscription_expire"], "expire_str": _fmt_expire(u["subscription_expire"])})
+
+    @app.route("/api/shop/activate", methods=["POST"])
+    def api_shop_activate():
+        """تلاش برای resume/start سشن کاربر از طریق دستور به نود یا فلگ."""
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        from multisession import load_bot_data, can_user_access, load_bot_config
+        cfg = load_bot_config()
+        data = load_bot_data()
+        if not can_user_access(uid, cfg, data):
+            return jsonify({"ok": False, "error": "no_subscription", "message": "اشتراک فعال ندارید."}), 403
+        # درخواست start به کلاستر اگر نود دارد
+        try:
+            import cluster
+            rec = cluster.get_user(uid)
+            nid = rec.get("node")
+            if nid is not None:
+                cluster.send_cmd(int(nid), int(uid), "start")
+        except Exception:
+            pass
+        # فلگ برای resume در bot_manager
+        data.setdefault("users", {}).setdefault(str(uid), {})["web_activate_request"] = time.time()
+        from multisession import save_bot_data
+        save_bot_data(data)
+        _log(uid, "shop", "درخواست فعال‌سازی سلف")
+        return jsonify({"ok": True, "message": "درخواست فعال‌سازی ثبت شد. اگر سشن ذخیره شده باشد طی چند لحظه بالا می‌آید."})
+
     @app.route("/api/logs")
+
     def api_logs():
         uid = _require_user()
         if not uid:

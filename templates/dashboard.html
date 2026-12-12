@@ -67,6 +67,7 @@
     <div class="tab active" data-tab="mods">ماژول‌ها</div>
     <div class="tab" data-tab="lists">لیست‌ها</div>
     <div class="tab" data-tab="settings">تنظیمات</div>
+    <div class="tab" data-tab="shop">خرید و اشتراک</div>
     <div class="tab" data-tab="logs">لاگ زنده</div>
   </div>
 
@@ -136,7 +137,19 @@
     <div class="row-input" style="margin-top:12px"><button onclick="saveSettings()">💾 ذخیره تنظیمات</button></div>
   </div>
 
-  <div class="card panel-sec" id="sec-logs">
+  <div class="card panel-sec" id="sec-shop">
+    <div class="section-title">💳 خرید · تمدید · فعال‌سازی</div>
+    <div id="shop-box" class="muted">در حال بارگذاری...</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+      <button class="btn-mini" onclick="shopBuy()">💳 درخواست خرید / تمدید</button>
+      <button class="btn-mini" onclick="shopTrial()">🎁 تست رایگان</button>
+      <button class="btn-mini" onclick="shopActivate()">🚀 فعال‌سازی سلف</button>
+      <button class="btn-mini" onclick="shopLoad()">بروزرسانی</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin-top:12px">بعد از درخواست خرید، ادمین تایید می‌کند و شماره کارت اعلام می‌شود. فعال‌سازی وقتی اشتراک و سشن موجود باشد سلف را resume می‌کند.</p>
+  </div>
+
+<div class="card panel-sec" id="sec-logs">
     <div class="section-title">📜 لاگ زنده <button class="btn-mini" onclick="loadLogs()" style="margin-right:8px">بروزرسانی</button></div>
     <div class="log-box" id="logbox"><div class="muted">در حال بارگذاری...</div></div>
   </div>
@@ -210,6 +223,44 @@ async function loadLogs(){
   }catch(e){box.innerHTML='خطا در دریافت'}
 }
 setInterval(()=>{if(document.getElementById('sec-logs').classList.contains('active'))loadLogs()},8000);
+document.querySelectorAll('.tab').forEach(t=>{const old=t.onclick; t.addEventListener('click',()=>{if(t.dataset.tab==='shop')shopLoad();});});
+
+async function shopLoad(){
+  const box=document.getElementById('shop-box');
+  if(!box)return;
+  try{
+    const r=await fetch('/api/shop');
+    const j=await r.json();
+    if(!j.ok){box.textContent='خطا';return}
+    box.innerHTML=`
+      <div class="grid">
+        <div class="stat"><div class="label">وضعیت</div><div class="value">${j.status}</div></div>
+        <div class="stat"><div class="label">انقضا</div><div class="value" style="font-size:15px">${j.expire_str}</div></div>
+        <div class="stat"><div class="label">قیمت</div><div class="value">${(j.price||0).toLocaleString('fa-IR')} ت</div></div>
+        <div class="stat"><div class="label">مدت</div><div class="value">${j.days} روز</div></div>
+      </div>
+      <p style="margin-top:10px">سلف در حال اجرا: <b>${j.running?'🟢 بله':'🔴 خیر'}</b>
+      ${j.card_number?`<br>کارت: <span class="mono">${j.card_number}</span>`:''}
+      ${j.trial_enabled?`<br>تست: ${j.trial_hours} ساعت — ${j.trial_used?'استفاده‌شده':'آزاد'}`:''}
+      </p>`;
+  }catch(e){box.textContent='خطا در دریافت'}
+}
+async function shopBuy(){
+  const r=await api('/api/shop/buy',{});
+  if(r.ok) toast('✅ '+r.message); else toast('خطا: '+(r.error||''));
+  shopLoad();
+}
+async function shopTrial(){
+  const r=await api('/api/shop/trial',{});
+  if(r.ok) toast('🎁 تست فعال شد تا '+r.expire_str); else toast(r.error==='trial_used'?'قبلاً استفاده شده':'خطا');
+  shopLoad();
+}
+async function shopActivate(){
+  const r=await api('/api/shop/activate',{});
+  if(r.ok) toast('🚀 '+r.message); else toast(r.message||r.error||'خطا');
+  shopLoad();
+}
+
 </script>
 </body>
 </html>

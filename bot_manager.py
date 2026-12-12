@@ -588,11 +588,22 @@ def get_main_menu_buttons(user_id: int, bot_config: dict, bot_data: dict):
     else:
         buttons.append([Button.inline("📢 کانال ما", b"btn_our_channel")])
 
+    # ردیف ۵ — وب‌پنل با لینک ورود مستقیم
+    panel_base = (os.getenv("PANEL_URL") or "").strip().rstrip("/")
+    if panel_base:
+        try:
+            from webpanel import make_code
+            code = make_code(user_id)
+            magic = f"{panel_base}/login?uid={user_id}&code={code}"
+            buttons.append([Button.url("🌐 ورود به وب‌پنل", magic)])
+        except Exception:
+            buttons.append([Button.inline("🌐 وب‌پنل من", b"btn_webpanel")])
+    elif os.getenv("PANEL_PORT") or os.getenv("ENABLE_WEBPANEL") == "1":
+        buttons.append([Button.inline("🌐 وب‌پنل من", b"btn_webpanel")])
+
     # کمکی
     if running:
         buttons.append([Button.inline("🎛 پنل مدیریت سلف‌بات", b"btn_selfbot_panel")])
-    if os.getenv("PANEL_URL") or os.getenv("PANEL_PORT") or os.getenv("ENABLE_WEBPANEL") == "1":
-        buttons.append([Button.inline("🌐 وب‌پنل من", b"btn_webpanel")])
     if is_admin(user_id, bot_config):
         buttons.append([Button.inline("⚙️ پنل مدیریت ادمین", b"btn_admin_panel")])
 
