@@ -100,6 +100,24 @@
     {% endif %}
   </div>
 
+  <div class="card" id="force-join">
+    <div class="section-title">📣 عضویت اجباری ربات</div>
+    <p class="muted" style="font-size:13px">کاربر قبل از منو باید عضو کانال‌ها شود. ربات باید ادمین کانال باشد.</p>
+    <div class="row-input" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+      <button class="btn-mini" id="fj-toggle" onclick="fjToggle()">—</button>
+      <button class="btn-mini" onclick="gifToggle()">🎞 GIF</button>
+    </div>
+    <div id="fj-channels" class="list-row" style="margin:8px 0"></div>
+    <div class="row-input" style="display:flex;gap:8px;margin-top:8px">
+      <input id="fj-add" placeholder="@channel یا -100..." style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--stroke);background:var(--bg-2);color:var(--text);font-family:inherit" />
+      <button class="btn-mini" onclick="fjAdd()">افزودن</button>
+    </div>
+    <div class="row-input" style="display:flex;gap:8px;margin-top:8px">
+      <input id="fj-url" placeholder="لینک کانال ما https://t.me/..." style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--stroke);background:var(--bg-2);color:var(--text);font-family:inherit" />
+      <button class="btn-mini" onclick="fjSaveUrl()">ذخیره لینک</button>
+    </div>
+  </div>
+
   <div class="card">
     <div class="section-title">📜 لاگ سراسری <button class="btn btn-ghost" onclick="loadLogs()" style="padding:6px 10px">بروز</button></div>
     <div class="log-box" id="logbox">در حال بارگذاری...</div>
@@ -143,6 +161,50 @@ async function loadLogs(){
 }
 loadLogs();
 setInterval(loadLogs,10000);
+
+let fjState = {enabled:false, channels:[], channel_url:'', anime_gif_enabled:true};
+async function fjLoad(){
+  try{
+    const r=await fetch('/api/admin/force_join');
+    const j=await r.json();
+    if(!j.ok)return;
+    fjState=j.force_join||fjState;
+    fjState.channel_url=j.channel_url||'';
+    fjState.anime_gif_enabled=!!j.anime_gif_enabled;
+    const btn=document.getElementById('fj-toggle');
+    if(btn) btn.textContent = fjState.enabled ? '🟢 عضویت اجباری روشن' : '🔴 عضویت اجباری خاموش';
+    const box=document.getElementById('fj-channels');
+    if(box){
+      box.innerHTML=(fjState.channels||[]).map(c=>`<span class="tag mono" style="display:inline-flex;gap:6px;padding:4px 10px;border:1px solid var(--stroke);border-radius:999px;margin:2px">${c} <button onclick="fjRm('${c.replace(/'/g,"\\'")}')">×</button></span>`).join('') || '<span class="muted">کانالی نیست</span>';
+    }
+    const url=document.getElementById('fj-url');
+    if(url) url.value=fjState.channel_url||'';
+  }catch(e){}
+}
+async function fjToggle(){
+  const r=await fetch('/api/admin/force_join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!fjState.enabled})});
+  const j=await r.json(); if(j.ok){toast('ذخیره شد'); fjLoad();}
+}
+async function fjAdd(){
+  const v=document.getElementById('fj-add').value.trim(); if(!v)return;
+  const r=await fetch('/api/admin/force_join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({add_channel:v})});
+  const j=await r.json(); if(j.ok){document.getElementById('fj-add').value=''; toast('اضافه شد'); fjLoad();}
+}
+async function fjRm(ch){
+  const r=await fetch('/api/admin/force_join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({remove_channel:ch})});
+  const j=await r.json(); if(j.ok){toast('حذف شد'); fjLoad();}
+}
+async function fjSaveUrl(){
+  const v=document.getElementById('fj-url').value.trim();
+  const r=await fetch('/api/admin/force_join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel_url:v})});
+  const j=await r.json(); if(j.ok) toast('لینک ذخیره شد');
+}
+async function gifToggle(){
+  const r=await fetch('/api/admin/force_join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({anime_gif_enabled:!fjState.anime_gif_enabled})});
+  const j=await r.json(); if(j.ok){toast('GIF به‌روز شد'); fjLoad();}
+}
+fjLoad();
+
 </script>
 </body>
 </html>
