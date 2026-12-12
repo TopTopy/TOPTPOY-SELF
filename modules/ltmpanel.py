@@ -28,11 +28,13 @@ PAGES = {
     "p1": ("🌐", "عمومی"),
     "p2": ("🤖", "خودکار"),
     "p3": ("🎮", "بازی"),
-    "p4": ("🛡", "امنیت و ظاهر"),
+    "p4": ("🛡", "امنیت"),
+    "p5": ("🧰", "ابزارها"),
+    "p6": ("👤", "ظاهر"),
 }
 
 # صفحه‌های قدیمی (برای دکمه‌ی بازگشت از لیست‌ها و تنظیمات) به صفحه‌ی جدید
-LEGACY_PAGES = {"tl": "p1", "au": "p2", "gm": "p3", "sc": "p4", "ap": "p4"}
+LEGACY_PAGES = {"tl": "p5", "au": "p2", "gm": "p3", "sc": "p4", "ap": "p6"}
 
 # هر قابلیت یک‌جا تعریف شده:
 #   page  : صفحه‌ای که داخلش نمایش داده می‌شه
@@ -50,7 +52,7 @@ FEATURES = {
     "info": {"page": "p1", "label": "اطلاعات", "kind": "run",
              "short": "اسم، یوزرنیم، آیدی و شماره‌ی حساب",
              "desc": "👤 **اطلاعات حساب**\n\nاسم، یوزرنیم، آیدی عددی و شماره‌ی حساب سلف‌بات را نشان می‌دهد."},
-    "calc": {"page": "p1", "label": "ماشین حساب", "kind": "run",
+    "calc": {"page": "p5", "label": "ماشین حساب", "kind": "run",
              "short": "حساب کردن عبارت‌های ریاضی",
              "desc": "🧮 **ماشین حساب**\n\nبا اجرا، ربات از تو عبارت ریاضی می‌خواهد و جواب را در پیوی ربات می‌فرستد.\nپشتیبانی: `+ - * / // % **` و پرانتز."},
     "clock": {"page": "p1", "label": "ساعت نام", "kind": "toggle",
@@ -118,7 +120,22 @@ FEATURES = {
                 "nav": [("📋 چت‌ها", "ls", "b", "0")]},
 
 
-    # ── صفحه ۴: امنیت و ظاهر ──
+
+    # ── صفحه ۵: ابزارها ──
+    "weather": {"page": "p5", "label": "آب‌وهوا", "kind": "run",
+                "short": "وضعیت آب‌وهوای شهر",
+                "desc": "🌤 **آب‌وهوا**\n\nبا اجرا، نام شهر را با دستور بفرست.\nمثال: `.هوا تهران`"},
+    "stats": {"page": "p5", "label": "آمار سلف", "kind": "run",
+              "short": "خلاصه وضعیت قابلیت‌های روشن",
+              "desc": "📊 **آمار سلف**\n\nلیست قابلیت‌های فعال و خلاصه وضعیت حساب را نشان می‌دهد."},
+    "story": {"page": "p5", "label": "دانلود استوری", "kind": "run",
+              "short": "دانلود استوری از لینک",
+              "desc": "📲 **دانلود استوری**\n\nلینک استوری را با دستور `.استوری` بفرست یا روی پیام حاوی لینک ریپلای کن."},
+    "autodelete": {"page": "p2", "label": "حذف خودکار", "kind": "toggle",
+                   "short": "پاک شدن خودکار پیام‌های خودت",
+                   "desc": "🗑 **حذف خودکار**\n\nپیام‌های خودت بعد از زمان تنظیم‌شده پاک می‌شوند.\nتنظیم: `.حذف‌خودکار`"},
+
+    # ── صفحه ۴: امنیت ──
     "anti_delete": {"page": "p4", "label": "ضد حذف", "kind": "toggle",
                     "short": "پیام حذف‌شده‌ی پیوی را در Saved نگه می‌دارد",
                     "desc": "🗑 **ضد حذف**\n\nاگر کسی در پیوی پیامی را حذف کند، نسخه‌ی آن در Saved Messages ذخیره می‌شود."},
@@ -184,6 +201,9 @@ def _is_on(uid: int, ctx: int, feat: str) -> bool:
     if feat == "autobat":
         from modules.autobat import get_bat_cfg
         return bool(get_bat_cfg(uid).get(str(ctx), {}).get("status"))
+    if feat == "autodelete":
+        from modules.autodelete import get as ad_get
+        return bool(ad_get(uid).get("enabled"))
     return False
 
 
@@ -202,11 +222,12 @@ SELF_ITEMS_PER_PAGE = 8
 # صفحه ۱ چیدمان اختصاصی؛ بقیه قابلیت‌ها از صفحه ۲ به بعد
 SELF_PAGE1_EXTRA = []  # رزرو
 SELF_MENU_ORDER = [
-    # صفحه ۲+
-    "calc", "stay_online", "react_chat", "react_channels", "read_all", "fake_action",
+    # صفحه ۲+: خودکار، بازی، امنیت، ابزار، ظاهر
+    "stay_online", "react_chat", "react_channels", "read_all", "fake_action", "autodelete",
     "meow", "fish", "fridge", "catch", "autobat",
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
-    "anti_login", "first_comment", "textmode", "tabchi", "welcome",
+    "anti_login", "first_comment", "tabchi", "welcome",
+    "calc", "weather", "stats", "story", "textmode",
 ]
 
 
@@ -859,6 +880,53 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         cfg.setdefault(key, {"delay": 1})["status"] = not current
         set_bat_cfg(uid, cfg)
         msg = "🦇 شکار خفاش " + ("روشن شد" if not current else "خاموش شد")
+    elif a == "autodelete":
+        from modules.autodelete import get as ad_get, save as ad_save
+        cfg = ad_get(uid)
+        cfg["enabled"] = not bool(cfg.get("enabled"))
+        ad_save(uid)
+        msg = "🗑 حذف خودکار " + ("روشن شد" if cfg["enabled"] else "خاموش شد")
+    elif a == "weather":
+        text = BANNER_TEXT + (
+            "🌤 **آب‌وهوا**\n\n"
+            "نام شهر را با دستور بفرست:\n"
+            "`.هوا تهران`\n"
+            "`.هوا رشت`"
+        )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "stats":
+        lines = []
+        for key, (label, _) in extras.FLAG_INFO.items():
+            on = extras.flag_on(uid, key)
+            lines.append(f"{'✅' if on else '❌'} {label}")
+        lines.append(f"{'✅' if clock_is_active(uid) else '❌'} ⏰ ساعت نام")
+        lines.append(f"{'✅' if not get_show_mode(uid) else '❌'} 👁 حالت مخفی")
+        try:
+            from modules.autodelete import get as ad_get
+            lines.append(f"{'✅' if ad_get(uid).get('enabled') else '❌'} 🗑 حذف خودکار")
+        except Exception:
+            pass
+        body = "\n".join(lines) if lines else "موردی نیست."
+        text = BANNER_TEXT + "📊 **آمار سلف**\n\n" + body
+        kb = [[_btn("🔄 بروزرسانی", up._cb(owner, "tog", "stats", page, ctx), "b")],
+              [_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer("✅")
+        return True
+    elif a == "story":
+        text = BANNER_TEXT + (
+            "📲 **دانلود استوری**\n\n"
+            "لینک استوری را بفرست:\n"
+            "`.استوری https://t.me/username/s/123`\n\n"
+            "یا روی پیامی که لینک دارد ریپلای کن و `.استوری` بزن."
+        )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
     else:
         # meow / fish / catch / clock و ... در userpanel هندل می‌شن
         return False
