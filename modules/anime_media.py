@@ -202,10 +202,22 @@ async def media_for_send(key):
         path = await get_media(alt)
         if path:
             return path
-    # بنر ثابت محلی
-    for local in (Path("assets/panel_banner.jpg"), Path("assets/welcome.gif"), Path("assets/welcome.jpg")):
-        if local.is_file() and local.stat().st_size > 0:
-            return str(local)
+    # بنر/ولکام فقط برای خودِ کلید ولکام
+    if key in ("welcome", "welcome2"):
+        for local in (Path("assets/panel_banner.jpg"), Path("assets/welcome.gif"), Path("assets/welcome.jpg")):
+            if local.is_file() and local.stat().st_size > 0:
+                return str(local)
+    return None
+
+
+async def random_feature_media():
+    """یک گیف رندوم از مجموعه مدیریت سلف؛ welcome و welcome2 هرگز انتخاب نمی‌شوند."""
+    keys = [k for k in FEATURE_GIF_KEYS if k not in ("welcome", "welcome2")]
+    random.shuffle(keys)
+    for key in keys:
+        media = await media_for_send(key)
+        if media is not None:
+            return media
     return None
 
 

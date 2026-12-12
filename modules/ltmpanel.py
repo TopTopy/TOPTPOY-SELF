@@ -414,8 +414,8 @@ async def _edit(ev, text, kb):
     """ویرایش داخل مدیریت سلف؛ هر بار یک گیف رندوم غیر از ولکام."""
     media = None
     try:
-        from modules.anime_media import media_for_send, random_feature_gif
-        media = await media_for_send(random_feature_gif())
+        from modules.anime_media import random_feature_media
+        media = await random_feature_media()
     except Exception as exc:
         print(f"[!] [LTMPANEL] gif: {type(exc).__name__}: {exc}")
     status, info = await edit_guard.edit_callback(

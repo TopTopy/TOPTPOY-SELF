@@ -97,10 +97,9 @@ def fridge_active_chats(uid: int) -> list:
 def catch_active_chats(uid: int) -> list:
     return [c for c, d in get_catch_cfg(uid).items() if isinstance(d, dict) and d.get("status")]
 
-async def _edit(ev, text: str, kb, bot=None, media_key=None):
-    """ویرایش پنل. گیف فقط برای صفحات مدیریت سلف عوض می‌شود، نه ولکام."""
-    media = None
-    if media_key and media_key not in ("welcome", "welcome2"):
+async def _edit(ev, text: str, kb, bot=None, media_key=None, media=None):
+    """ویرایش پنل. گیف مدیریت سلف جدا از دو گیف ولکام است."""
+    if media is None and media_key and media_key not in ("welcome", "welcome2"):
         try:
             from modules.anime_media import media_for_send
             media = await media_for_send(media_key)
@@ -171,9 +170,13 @@ def register_user_panel(bot, get_client, can_access):
                 return
 
             async def show(text, kb, toast=None, alert=False):
-                from modules.anime_media import panel_media_key
+                from modules.anime_media import panel_media_key, random_feature_media
                 media_key = panel_media_key(cmd, a, b)
-                status, info = await _edit(ev, text, kb, bot=bot, media_key=media_key)
+                if media_key in ("welcome", "welcome2"):
+                    media = None
+                else:
+                    media = await random_feature_media()
+                status, info = await _edit(ev, text, kb, bot=bot, media=media)
                 if status in (edit_guard.THROTTLED, edit_guard.FLOOD):
                     # ویرایش انجام نشد؛ کاربر را خبر می‌کنیم و هیچ پیام جدیدی نمی‌سازیم
                     notice = edit_guard.wait_notice(info)
