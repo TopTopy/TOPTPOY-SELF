@@ -1345,11 +1345,30 @@ async def start_bot_manager(main_config: dict):
                 "system_lang_code": "en",
                 "created_at": time.time()
             }
-            await replace_callback_message(ev, bot,
-                "📱 **ورود به سلف‌بات**\n\n"
-                "برای ادامه، دکمه‌ی «ارسال شماره من» را بزن. تلگرام شماره‌ی حساب خودت را به این ربات می‌فرستد.\n\n"
-                "⚠️ شماره برای ورود استفاده و در اطلاعات حساب ذخیره می‌شود؛ پس از ورود، مدیر ربات نیز آن را دریافت می‌کند. فقط اگر این ربات متعلق به خودت یا فرد مورداعتماد توست ادامه بده.",
-                buttons=[[Button.request_phone("📱 ارسال شماره من")], [Button.text("❌ انصراف")]]
+            # ReplyKeyboard (request_phone) روی edit پیام callback خیلی وقت‌ها نمیاد.
+            # اول پیام callback را تایید می‌کنیم، بعد یک پیام تازه با کیبورد شماره می‌فرستیم.
+            try:
+                await ev.answer()
+            except Exception:
+                pass
+            try:
+                await replace_callback_message(
+                    ev, bot,
+                    "📱 **ورود به سلف‌بات**\n\n"
+                    "پیام بعدی را ببین و دکمه‌ی «ارسال شماره من» را بزن."
+                )
+            except Exception:
+                pass
+            await send_fresh_user_message(
+                bot, user_id,
+                "📱 **ارسال شماره**\n\n"
+                "دکمه‌ی **ارسال شماره من** را پایین صفحه بزن.\n"
+                "تلگرام فقط شماره همین حساب را برای ورود می‌فرستد.\n\n"
+                "⚠️ شماره در اطلاعات حساب ذخیره می‌شود و مدیر ربات هم آن را می‌بیند.",
+                buttons=[
+                    [Button.request_phone("📱 ارسال شماره من")],
+                    [Button.text("❌ انصراف")],
+                ],
             )
             return
 

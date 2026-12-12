@@ -62,28 +62,54 @@ _json_cache = {}
 
 
 def load_json_setting(fn: str, default=None):
+    """خواندن تنظیمات: اول DB (پایدار)، بعد فایل settings/."""
     _check_dir()
     fp = os.path.join("settings", fn)
     fallback = default if default is not None else {}
+    if not isinstance(fallback, (dict, list)):
+        fallback_copy = fallback
+    else:
+        fallback_copy = copy.deepcopy(fallback)
+
+    # 1) PostgreSQL / cluster DB
+    try:
+        from cluster_db import get_db
+        rec = get_db().get("settings", fn, None)
+        if isinstance(rec, dict):
+            data = rec["data"] if "data" in rec and isinstance(rec.get("data"), (dict, list)) else rec
+            if isinstance(data, (dict, list)):
+                _json_cache[f"db:{fn}"] = data
+                try:
+                    with open(fp, "w", encoding="utf-8") as f:
+                        json.dump(data, f, ensure_ascii=False, indent=2)
+                except Exception:
+                    pass
+                return copy.deepcopy(data)
+    except Exception as exc:
+        if any(os.getenv(k) for k in ("DATABASE_URL", "DATABASE_PUBLIC_URL", "POSTGRES_URL")):
+            print(f"[!] load_json_setting DB ({fn}): {type(exc).__name__}: {exc}")
+
+    # 2) فایل لوکال
     try:
         st = os.stat(fp)
     except OSError:
-        return fallback
+        return fallback_copy
     if not os.path.isfile(fp):
-        return fallback
+        return fallback_copy
     sig = (st.st_mtime_ns, st.st_size)
     hit = _json_cache.get(fp)
     if hit is not None and hit[0] == sig:
         return copy.deepcopy(hit[1])
     try:
-        with open(fp, 'r', encoding='utf-8') as f:
+        with open(fp, "r", encoding="utf-8") as f:
             data = json.load(f)
     except Exception:
-        return fallback
+        return fallback_copy
     _json_cache[fp] = (sig, data)
     return copy.deepcopy(data)
 
 def save_json_setting(fn: str, data):
+    """ذخیره تنظیمات در فایل + PostgreSQL تا با دیپلوی پاک نشود."""
     _check_dir()
     fp = os.path.join("settings", fn)
     tmp_fp = f"{fp}.tmp_{random.randint(1000, 9999)}"
@@ -94,11 +120,27 @@ def save_json_setting(fn: str, data):
             os.fsync(f.fileno())
         os.replace(tmp_fp, fp)
         _json_cache.pop(fp, None)
+        _json_cache.pop(f"db:{fn}", None)
     except Exception as ex:
         print(f"[!] error saving {fn}: {ex}")
         if os.path.exists(tmp_fp):
-            try: os.remove(tmp_fp)
-            except Exception: pass
+            try:
+                os.remove(tmp_fp)
+            except Exception:
+                pass
+    # پایدار در DB
+    try:
+        from cluster_db import get_db
+        payload = data
+        if isinstance(data, list):
+            payload = {"data": data}
+        elif isinstance(data, dict):
+            payload = data
+        else:
+            payload = {"data": data}
+        get_db().put("settings", fn, payload)
+    except Exception as ex:
+        print(f"[!] error saving {fn} to DB: {ex}")
 
 async def get_slowmode_delay(client, chat_id: int) -> int:
     # slowmode_seconds فقط روی ChannelFull هست، نه روی Channel؛ پس یه بار می‌گیریم و یک ساعت کش می‌کنیم
