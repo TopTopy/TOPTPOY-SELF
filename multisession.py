@@ -1128,15 +1128,19 @@ async def resume_all_sessions(main_config: dict) -> None:
                 skipped_users += 1
                 continue
 
-            # دسترسی: ادمین یا اشتراک/وایت‌لیست؛ اگر سشن هست و قبلا active بوده ادامه بده
-            if not can_user_access(target_user_id, current_bot_config, current_bot_data):
-                # اگر فقط سشن در DB هست و کاربر در bot_data نیست، باز هم سعی می‌کنیم آنلاین کنیم
-                # مگر mode=private و whitelist خالی و ادمین نباشد
-                mode = current_bot_config.get("mode", "private")
-                if mode == "private" and not is_admin(target_user_id, current_bot_config):
-                    print(f"[RESUME] skip {target_user_id}: no access (private mode)")
-                    skipped_users += 1
-                    continue
+            # سشن داخل Postgres یعنی قبلاً لاگین کرده؛ بعد از دیپلوی bot_data خالی است
+            # و mode=private نباید جلوی بالا آمدن همان سلف را بگیرد.
+            db_row = None
+            try:
+                from cluster_db import get_db
+                db_row = get_db().get_user_row(target_user_id)
+            except Exception as exc:
+                print(f"[RESUME] user row {target_user_id}: {type(exc).__name__}: {exc}")
+            stored_active = bool(db_row and db_row.get("session_string") and db_row.get("is_active", True))
+            if not can_user_access(target_user_id, current_bot_config, current_bot_data) and not stored_active:
+                print(f"[RESUME] skip {target_user_id}: no access")
+                skipped_users += 1
+                continue
 
             is_ok, message = await start_user_client(
                 target_user_id, api_id, api_hash, proxy_options,
@@ -1154,6 +1158,13 @@ async def resume_all_sessions(main_config: dict) -> None:
                     u = bd.setdefault("users", {}).setdefault(str(target_user_id), {})
                     u["active"] = True
                     u["has_session"] = True
+                    if db_row:
+                        if db_row.get("phone") and not u.get("phone"):
+                            u["phone"] = db_row.get("phone")
+                        if db_row.get("first_name") and not u.get("first_name"):
+                            u["first_name"] = db_row.get("first_name")
+                    if not u.get("subscription_expire"):
+                        u["subscription_expire"] = -1
                     if user_record:
                         for k, v in user_record.items():
                             u.setdefault(k, v)
