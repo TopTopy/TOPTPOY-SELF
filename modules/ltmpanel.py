@@ -2,6 +2,7 @@
 """🎛 پنل متنی فشرده‌ی سلف‌بات — ۴ صفحه، هر قابلیت با توضیح"""
 import asyncio
 import json
+import re
 import sys
 import time
 
