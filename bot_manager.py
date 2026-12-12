@@ -786,17 +786,10 @@ async def start_bot_manager(main_config: dict):
                 code = make_code(user_id)
                 url = public_url() or "http://127.0.0.1:8080"
                 text = (
-                    "🌐 **وب‌پنل MeowAce**
-
-"
-                    f"آدرس: {url}/login
-"
-                    f"آیدی شما: `{user_id}`
-"
-                    f"کد ورود (۱۵ دقیقه):
-`{code}`
-
-"
+                    "🌐 **وب‌پنل MeowAce**\n\n"
+                    f"آدرس: {url}/login\n"
+                    f"آیدی شما: `{user_id}`\n"
+                    f"کد ورود (۱۵ دقیقه):\n`{code}`\n\n"
                     "کد را در صفحه ورود وارد کنید."
                 )
                 await replace_callback_message(ev, bot, text, buttons=[[Button.inline("🔙 منوی اصلی", b"btn_main_menu")]])
