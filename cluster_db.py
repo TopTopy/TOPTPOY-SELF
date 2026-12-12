@@ -116,6 +116,9 @@ class ClusterDB:
                     cur.execute(
                         "CREATE INDEX IF NOT EXISTS kv_ns_idx ON kv (ns)"
                     )
+                    # Temporary one-time fix: drop broken users table so correct schema is created
+                    # REMOVE THIS after first successful deploy with fixed schema
+                    cur.execute("DROP TABLE IF EXISTS users CASCADE;")
                     cur.execute(
                         """
                         CREATE TABLE IF NOT EXISTS users (
