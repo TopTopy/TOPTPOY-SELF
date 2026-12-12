@@ -203,13 +203,14 @@ FEATURES = {
 
     "wallet": {"page": "p5", "label": "ولت", "kind": "run",
                "short": "موجودی TON/TRX/ETH/BTC",
-               "desc": "💼 **ولت**\n\n`.ولت TON آدرس` · `.ولت TRX آدرس`\n`.ولت ETH آدرس` · `.ولت BTC آدرس`\n`.ولت ذخیره نام آدرس` · `.ولت لیست`"},
+               "desc": "💼 **ولت** (بدون نقطه)\n\n`ولت TON آدرس` · `ولت TRX آدرس`\n`ولت ETH آدرس` · `ولت BTC آدرس`\n`ولت ذخیره نام آدرس` · `ولت لیست`\n\nراهنما: `راهنماولت`"},
     "gifts": {"page": "p5", "label": "گیفت تلگرام", "kind": "run",
               "short": "لیست گیفت‌های حساب",
-              "desc": "🎁 **گیفت**\n\n`.گیفت` — لیست گیفت‌های ذخیره‌شده حساب خودت"},
+              "desc": "🎁 **گیفت** (بدون نقطه)\n\n`گیفت` — لیست گیفت‌های ذخیره‌شده"},
     "digikala": {"page": "p5", "label": "دیجی‌کالا", "kind": "run",
                  "short": "استعلام قیمت کالا",
-                 "desc": "🛒 **دیجی‌کالا**\n\n`.دیجی 12345678` یا لینک محصول"},
+                 "desc": "🛒 **دیجی‌کالا** (بدون نقطه)\n\n`دیجی 12345678` یا لینک محصول"},
+
     "news": {"page": "p5", "label": "اخبار", "kind": "run",
              "short": "اخبار تکنولوژی و کریپتو",
              "desc": "📰 **اخبار**\n\n`.اخبار` · `.اخبار کریپتو` · `.اخبار تکنولوژی`"},
@@ -1140,29 +1141,13 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         await ev.answer()
         return True
 
-    elif a == "wallet":
-        text = BANNER_TEXT + (
-            "💼 **ولت**\n\n"
-            "`.ولت TON <آدرس>`\n`.ولت TRX <آدرس>`\n"
-            "`.ولت ETH <آدرس>`\n`.ولت BTC <آدرس>`\n\n"
-            "`.ولت ذخیره نام آدرس` · `.ولت لیست`"
-        )
-        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
-        await _edit(ev, text, kb)
-        await ev.answer()
-        return True
-    elif a == "gifts":
-        text = BANNER_TEXT + "🎁 **گیفت تلگرام**\n\nدستور: `.گیفت`\nلیست گیفت‌های ذخیره‌شده حساب خودت."
-        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
-        await _edit(ev, text, kb)
-        await ev.answer()
-        return True
-    elif a == "digikala":
-        text = BANNER_TEXT + (
-            "🛒 **دیجی‌کالا**\n\n"
-            "`.دیجی 12345678`\n"
-            "یا لینک محصول دیجی‌کالا"
-        )
+    elif a in ("wallet", "gifts", "digikala"):
+        try:
+            from modules.shoptools import HELP_TEXT as _shop_help
+            body = _shop_help
+        except Exception:
+            body = "ولت / گیفت / دیجی — دستورات بدون نقطه\n`راهنماولت`"
+        text = BANNER_TEXT + body
         kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
         await _edit(ev, text, kb)
         await ev.answer()

@@ -496,6 +496,23 @@ async def main():
                     print(f"[!] {name} command error: {type(e).__name__}: {e}")
                 return
 
+
+    @client.on(events.NewMessage(outgoing=True))
+    async def _shop_nodot_h(ev):
+        """دستورات فروشگاهی بدون نقطه: ولت / گیفت / دیجی"""
+        text = (ev.raw_text or "").strip()
+        if not text or text.startswith("."):
+            return
+        try:
+            from modules.shoptools import is_shop_command, handle_command as shop_handle_command
+        except Exception:
+            return
+        if is_shop_command(text):
+            try:
+                await shop_handle_command(ev, client, client.uid, text)
+            except Exception as e:
+                print(f"[!] shop nodot error: {type(e).__name__}: {e}")
+
     print("[+] Persian commands & panel loaded.")
 
     # restore loops

@@ -683,6 +683,19 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
     except Exception as e:
         print(f"[!] Autodelete attach error: {e}")
 
+
+    @client.on(events.NewMessage(outgoing=True))
+    async def _shop_nodot_handler(event):
+        text = (event.raw_text or "").strip()
+        if not text or text.startswith("."):
+            return
+        try:
+            from modules.shoptools import is_shop_command, handle_command as shop_handle_command
+            if is_shop_command(text):
+                await shop_handle_command(event, client, user_id, text)
+        except Exception as e:
+            print(f"[!] shop nodot: {type(e).__name__}: {e}")
+
     @client.on(events.NewMessage(pattern=r'^\.پنل$', outgoing=True))
     async def _panel_handler(event):
         chat_id = event.chat_id

@@ -1,22 +1,91 @@
 # -*- coding: utf-8 -*-
-"""ولت بلاکچین، گیفت تلگرام، استعلام دیجی‌کالا."""
+"""ولت بلاکچین، گیفت تلگرام، استعلام دیجی‌کالا — دستورات بدون نقطه."""
 from __future__ import annotations
 
 import json
 import re
 from modules.utils import load_json_setting, save_json_setting, convert_persian_digits
 
-COMMANDS = (
-    ".ولت", ".wallet",
-    ".گیفت", ".گیفت‌ها", ".gift", ".gifts",
-    ".دیجی", ".دیجیکالا", ".digi", ".digikala",
+# بدون نقطه (اصلی) + با نقطه (سازگاری)
+_RAW = (
+    "ولت", "wallet",
+    "گیفت", "گیفت‌ها", "gift", "gifts",
+    "دیجی", "دیجیکالا", "digi", "digikala",
+    "راهنماولت", "راهنما_ولت", "helpwallet",
 )
+COMMANDS = tuple(f".{c}" for c in _RAW) + _RAW
+
+
+def _first_token(text: str) -> str:
+    t = (text or "").replace("\u200c", "").strip()
+    return t.split(None, 1)[0] if t else ""
+
+
+def _norm_cmd(cmd: str) -> str:
+    """برگرداندن کلید یکسان بدون نقطه."""
+    c = (cmd or "").replace("\u200c", "").strip()
+    if c.startswith("."):
+        c = c[1:]
+    return c.lower()
 
 
 def is_shop_command(text: str) -> bool:
-    t = (text or "").replace("\u200c", "").strip()
-    first = t.split(None, 1)[0] if t else ""
-    return first in COMMANDS
+    first = _first_token(text)
+    if not first:
+        return False
+    # exact match only (با یا بدون نقطه)
+    bare = first[1:] if first.startswith(".") else first
+    return first in COMMANDS or bare in _RAW
+
+
+HELP_TEXT = (
+    "╭──────────────────────────────╮\n"
+    "│   🛍  **راهنمای ابزارها**   │\n"
+    "╰──────────────────────────────╯\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "💼  **ولت**\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "استعلام موجودی زنجیره‌های اصلی:\n"
+    "\n"
+    "`ولت TON <آدرس>`\n"
+    "`ولت TRX <آدرس>`\n"
+    "`ولت ETH <آدرس>`\n"
+    "`ولت BTC <آدرس>`\n"
+    "\n"
+    "ذخیره و مدیریت:\n"
+    "`ولت ذخیره <نام> <آدرس>`\n"
+    "`ولت لیست`\n"
+    "`ولت حذف <نام>`\n"
+    "\n"
+    "مثال:\n"
+    "`ولت TON EQ...`\n"
+    "`ولت ذخیره اصلی EQ...`\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "🎁  **گیفت تلگرام**\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "لیست گیفت‌های ذخیره‌شده حساب خودت:\n"
+    "\n"
+    "`گیفت`\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "🛒  **دیجی‌کالا**\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "استعلام نام، قیمت و امتیاز کالا:\n"
+    "\n"
+    "`دیجی <کد کالا>`\n"
+    "`دیجی <لینک محصول>`\n"
+    "یا ریپلای روی پیام لینک + `دیجی`\n"
+    "\n"
+    "مثال:\n"
+    "`دیجی 12345678`\n"
+    "`دیجی https://www.digikala.com/product/dkp-12345678/`\n"
+    "\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "💡 دستورات **بدون نقطه** نوشته می‌شوند.\n"
+    "برای این راهنما: `راهنماولت`"
+)
 
 
 async def _http_get_json(url: str, headers=None, timeout: float = 18.0):
@@ -65,16 +134,12 @@ def _detect_chain(addr: str) -> str | None:
     a = (addr or "").strip()
     if not a:
         return None
-    # TON: EQ... / UQ... / 0:...
     if re.match(r"^(EQ|UQ)[A-Za-z0-9_-]{46}$", a) or a.startswith("0:"):
         return "ton"
-    # TRON
     if re.match(r"^T[1-9A-HJ-NP-Za-km-z]{33}$", a):
         return "trx"
-    # EVM
     if re.match(r"^0x[a-fA-F0-9]{40}$", a):
         return "eth"
-    # BTC legacy / segwit rough
     if re.match(r"^(bc1|[13])[a-zA-HJ-NP-Z0-9]{25,62}$", a):
         return "btc"
     return None
@@ -87,53 +152,70 @@ async def _balance_ton(addr: str) -> str:
     bal = data.get("balance")
     try:
         ton = int(bal) / 1e9
-        return f"💎 **TON**\n• آدرس: `{addr[:8]}…{addr[-6:]}`\n• موجودی: **{ton:,.4f} TON**"
+        return (
+            "╭─ 💎 **TON** ─────────\n"
+            f"│ `{addr[:10]}…{addr[-8:]}`\n"
+            f"│ موجودی: **{ton:,.4f} TON**\n"
+            "╰────────────────────"
+        )
     except Exception:
         return f"❌ TON parse: {data}"
 
 
 async def _balance_trx(addr: str) -> str:
-    data, err = await _http_get_json(
-        f"https://api.trongrid.io/v1/accounts/{addr}",
-        headers={"TRON-PRO-API-KEY": ""},
-    )
+    data, err = await _http_get_json(f"https://api.trongrid.io/v1/accounts/{addr}")
     if not data:
         return f"❌ TRX: {err or 'no data'}"
-    # trongrid returns data list
     rows = data.get("data") if isinstance(data, dict) else None
     if not rows:
-        # empty account
-        return f"🔴 **TRX**\n• آدرس: `{addr[:8]}…`\n• موجودی: **0 TRX** (حساب خالی/جدید)"
+        return (
+            "╭─ 🔴 **TRX** ─────────\n"
+            f"│ `{addr[:10]}…`\n"
+            "│ موجودی: **0 TRX**\n"
+            "╰────────────────────"
+        )
     row = rows[0] if isinstance(rows, list) else rows
     sun = row.get("balance") or 0
     try:
         trx = int(sun) / 1e6
-        return f"🔴 **TRX**\n• آدرس: `{addr[:8]}…{addr[-6:]}`\n• موجودی: **{trx:,.4f} TRX**"
+        return (
+            "╭─ 🔴 **TRX** ─────────\n"
+            f"│ `{addr[:10]}…{addr[-8:]}`\n"
+            f"│ موجودی: **{trx:,.4f} TRX**\n"
+            "╰────────────────────"
+        )
     except Exception:
-        return f"❌ TRX parse error"
+        return "❌ TRX parse error"
 
 
 async def _balance_eth(addr: str) -> str:
-    # public eth RPC via ankr/cloudflare style - use ethereum public beacon or blockscout
     data, err = await _http_get_json(
         f"https://api.blockchair.com/ethereum/dashboards/address/{addr}"
     )
     if data and isinstance(data, dict) and data.get("data"):
         try:
             info = data["data"][addr.lower()]["address"]
-            bal_wei = int(info.get("balance") or 0)
-            eth = bal_wei / 1e18
-            return f"⬡ **ETH**\n• آدرس: `{addr[:8]}…{addr[-6:]}`\n• موجودی: **{eth:,.6f} ETH**"
+            eth = int(info.get("balance") or 0) / 1e18
+            return (
+                "╭─ ⬡ **ETH** ─────────\n"
+                f"│ `{addr[:10]}…{addr[-8:]}`\n"
+                f"│ موجودی: **{eth:,.6f} ETH**\n"
+                "╰────────────────────"
+            )
         except Exception:
             pass
-    # fallback ethscan-like free
     data2, err2 = await _http_get_json(
         f"https://eth.blockscout.com/api?module=account&action=balance&address={addr}"
     )
     if data2 and str(data2.get("status")) == "1":
         try:
             eth = int(data2.get("result") or 0) / 1e18
-            return f"⬡ **ETH**\n• آدرس: `{addr[:8]}…{addr[-6:]}`\n• موجودی: **{eth:,.6f} ETH**"
+            return (
+                "╭─ ⬡ **ETH** ─────────\n"
+                f"│ `{addr[:10]}…{addr[-8:]}`\n"
+                f"│ موجودی: **{eth:,.6f} ETH**\n"
+                "╰────────────────────"
+            )
         except Exception:
             pass
     return f"❌ ETH: {err or err2 or 'no data'}"
@@ -146,9 +228,13 @@ async def _balance_btc(addr: str) -> str:
     try:
         funded = int(data.get("chain_stats", {}).get("funded_txo_sum") or 0)
         spent = int(data.get("chain_stats", {}).get("spent_txo_sum") or 0)
-        sat = funded - spent
-        btc = sat / 1e8
-        return f"₿ **BTC**\n• آدرس: `{addr[:8]}…{addr[-6:]}`\n• موجودی: **{btc:,.8f} BTC**"
+        btc = (funded - spent) / 1e8
+        return (
+            "╭─ ₿ **BTC** ─────────\n"
+            f"│ `{addr[:10]}…{addr[-8:]}`\n"
+            f"│ موجودی: **{btc:,.8f} BTC**\n"
+            "╰────────────────────"
+        )
     except Exception as e:
         return f"❌ BTC parse: {e}"
 
@@ -163,22 +249,13 @@ async def _wallet_balance(addr: str, chain: str | None = None) -> str:
         return await _balance_eth(addr)
     if chain in ("btc", "bitcoin", "بیتکوین", "بیت‌کوین"):
         return await _balance_btc(addr)
-    return (
-        "⚠️ زنجیره تشخیص داده نشد.\n"
-        "مثال:\n"
-        "`.ولت TON EQ...`\n"
-        "`.ولت TRX T...`\n"
-        "`.ولت ETH 0x...`\n"
-        "`.ولت BTC bc1...`"
-    )
+    return HELP_TEXT
 
 
-# ── Gifts ──
 async def _list_gifts(client, peer="me", limit: int = 20) -> str:
     from telethon import functions
 
     try:
-        # peer me = self
         result = await client(functions.payments.GetSavedStarGiftsRequest(
             peer=peer,
             offset="",
@@ -186,8 +263,10 @@ async def _list_gifts(client, peer="me", limit: int = 20) -> str:
         ))
     except AttributeError:
         return (
-            "⚠️ نسخه Telethon این سرور متد گیفت را ندارد.\n"
-            "Telethon را به آخرین نسخه ارتقا بده."
+            "╭─ 🎁 **گیفت** ────────\n"
+            "│ نسخه Telethon متد گیفت ندارد.\n"
+            "│ لطفاً Telethon را به‌روز کن.\n"
+            "╰────────────────────"
         )
     except Exception as e:
         return f"❌ دریافت گیفت: `{type(e).__name__}: {e}`"
@@ -195,11 +274,18 @@ async def _list_gifts(client, peer="me", limit: int = 20) -> str:
     gifts = getattr(result, "gifts", None) or []
     count = getattr(result, "count", len(gifts))
     if not gifts:
-        return "🎁 گیفتی پیدا نشد (یا روی پروفایل ذخیره نشده)."
+        return (
+            "╭─ 🎁 **گیفت** ────────\n"
+            "│ گیفتی پیدا نشد.\n"
+            "╰────────────────────"
+        )
 
-    lines = [f"🎁 **گیفت‌ها** (نمایش {len(gifts)} از {count})\n"]
+    lines = [
+        "╭─ 🎁 **گیفت‌های تو** ───",
+        f"│ نمایش {len(gifts)} از {count}",
+        "├────────────────────",
+    ]
     for i, g in enumerate(gifts[:limit], 1):
-        # SavedStarGift structure varies
         gift = getattr(g, "gift", None) or g
         title = (
             getattr(gift, "title", None)
@@ -208,23 +294,19 @@ async def _list_gifts(client, peer="me", limit: int = 20) -> str:
             or type(gift).__name__
         )
         stars = getattr(gift, "stars", None) or getattr(g, "stars", None)
-        msg_id = getattr(g, "msg_id", None)
         unsaved = getattr(g, "unsaved", False)
         pin = "📌" if not unsaved else "•"
-        star_s = f" — ⭐ {stars}" if stars is not None else ""
-        mid = f" (msg `{msg_id}`)" if msg_id else ""
-        lines.append(f"{pin} {i}. {title}{star_s}{mid}")
-    lines.append("\nℹ️ `.گیفت` لیست گیفت‌های ذخیره‌شده حساب خودت.")
+        star_s = f"  ⭐{stars}" if stars is not None else ""
+        lines.append(f"│ {pin} {i}. {title}{star_s}")
+    lines.append("╰────────────────────")
     return "\n".join(lines)
 
 
-# ── Digikala ──
 _DK_ID_RE = re.compile(r"(?:dkp-)?(\d{5,})")
 
 
 def _extract_dk_id(text: str) -> str | None:
     t = convert_persian_digits(text or "")
-    # full URL
     m = re.search(r"digikala\.com/product/[^/]*?dkp-(\d+)", t, re.I)
     if m:
         return m.group(1)
@@ -257,14 +339,13 @@ async def _digikala_product(pid: str) -> str:
     if isinstance(data, dict):
         product = (data.get("data") or {}).get("product") or data.get("product")
     if not product:
-        return f"❌ ساختار پاسخ دیجی‌کالا ناشناخته برای `{pid}`."
+        return f"❌ پاسخ نامعتبر برای `{pid}`."
 
     title = product.get("title_fa") or product.get("title_en") or product.get("title") or "—"
     status = product.get("status")
     rating = (product.get("rating") or {}) if isinstance(product.get("rating"), dict) else {}
     rate = rating.get("rate")
     count = rating.get("count")
-    # price from default_variant
     price = None
     rrp = None
     variant = product.get("default_variant") or {}
@@ -272,13 +353,11 @@ async def _digikala_product(pid: str) -> str:
     if isinstance(price_obj, dict):
         price = price_obj.get("selling_price") or price_obj.get("price")
         rrp = price_obj.get("rrp_price")
-    # sometimes price under product.price
     if price is None and isinstance(product.get("price"), dict):
         price = product["price"].get("selling_price")
 
     def _toman(v):
         try:
-            # Digikala often returns Rial
             n = int(v)
             if n >= 1000:
                 return f"{n // 10:,} تومان"
@@ -287,56 +366,59 @@ async def _digikala_product(pid: str) -> str:
             return str(v)
 
     lines = [
-        f"🛒 **دیجی‌کالا** — `{pid}`",
-        f"• نام: {title}",
+        "╭─ 🛒 **دیجی‌کالا** ─────",
+        f"│ کد: `{pid}`",
+        f"│ {title}",
+        "├────────────────────",
     ]
     if price is not None:
-        lines.append(f"• قیمت: **{_toman(price)}**")
+        lines.append(f"│ 💰 **{_toman(price)}**")
     if rrp and rrp != price:
-        lines.append(f"• قیمت قبل: {_toman(rrp)}")
+        lines.append(f"│ قبل: {_toman(rrp)}")
     if rate is not None:
-        lines.append(f"• امتیاز: ⭐ {rate}" + (f" ({count} نظر)" if count else ""))
+        lines.append(f"│ ⭐ {rate}" + (f" ({count} نظر)" if count else ""))
     if status:
-        lines.append(f"• وضعیت: `{status}`")
-    lines.append(f"• لینک: https://www.digikala.com/product/dkp-{pid}/")
+        lines.append(f"│ وضعیت: `{status}`")
+    lines.append(f"│ 🔗 digikala.com/product/dkp-{pid}/")
+    lines.append("╰────────────────────")
     return "\n".join(lines)
 
 
 async def handle_command(event, client, uid: int, text: str):
     t = (text or "").replace("\u200c", "").strip()
     parts = t.split(None, 2)
-    cmd = parts[0] if parts else ""
+    raw_cmd = parts[0] if parts else ""
+    cmd = _norm_cmd(raw_cmd)
     arg1 = parts[1] if len(parts) > 1 else ""
     arg2 = parts[2] if len(parts) > 2 else ""
 
-    # ── wallet ──
-    if cmd in (".ولت", ".wallet"):
+    # راهنما
+    if cmd in ("راهنماولت", "راهنما_ولت", "helpwallet") or (
+        cmd in ("ولت", "wallet") and convert_persian_digits(arg1).lower() in ("راهنما", "help", "")
+        and not arg2 and convert_persian_digits(arg1).lower() in ("راهنما", "help")
+    ):
+        await event.respond(HELP_TEXT)
+        return
+
+    if cmd in ("ولت", "wallet"):
         sub = convert_persian_digits(arg1).lower()
         rest = (arg2 or "").strip()
         if not sub or sub in ("راهنما", "help"):
-            await event.respond(
-                "💼 **ولت**\n\n"
-                "استعلام موجودی:\n"
-                "`.ولت TON <آدرس>`\n"
-                "`.ولت TRX <آدرس>`\n"
-                "`.ولت ETH <آدرس>`\n"
-                "`.ولت BTC <آدرس>`\n\n"
-                "ذخیره برچسب‌دار:\n"
-                "`.ولت ذخیره نام آدرس`\n"
-                "`.ولت لیست` · `.ولت حذف نام`"
-            )
+            await event.respond(HELP_TEXT)
             return
         if sub in ("لیست", "list"):
             w = _load_wallets(uid)
             if not w:
-                await event.respond("📭 ولت ذخیره‌شده‌ای نیست.")
+                await event.respond("📭 ولت ذخیره‌شده‌ای نیست.\nبا `ولت ذخیره نام آدرس` اضافه کن.")
                 return
-            lines = ["💼 **ولت‌های ذخیره‌شده:**"]
+            lines = ["╭─ 💼 **ولت‌های ذخیره‌شده** ─"]
             for name, info in w.items():
                 if isinstance(info, dict):
-                    lines.append(f"• **{name}** (`{info.get('chain', '?')}`): `{info.get('address', '')}`")
+                    lines.append(f"│ **{name}** (`{info.get('chain', '?')}`)")
+                    lines.append(f"│ `{info.get('address', '')}`")
                 else:
-                    lines.append(f"• **{name}**: `{info}`")
+                    lines.append(f"│ **{name}**: `{info}`")
+            lines.append("╰────────────────────")
             await event.respond("\n".join(lines))
             return
         if sub in ("حذف", "del", "delete") and rest:
@@ -349,10 +431,9 @@ async def handle_command(event, client, uid: int, text: str):
                 await event.respond("⚠️ پیدا نشد.")
             return
         if sub in ("ذخیره", "save", "add") and rest:
-            # `.ولت ذخیره name address` or chain in address detect
             bits = rest.split(None, 1)
             if len(bits) < 2:
-                await event.respond("⚠️ `.ولت ذخیره نام آدرس`")
+                await event.respond("⚠️ `ولت ذخیره نام آدرس`")
                 return
             name, addr = bits[0], bits[1].strip()
             chain = _detect_chain(addr) or "unknown"
@@ -361,7 +442,6 @@ async def handle_command(event, client, uid: int, text: str):
             _save_wallets(uid, w)
             await event.respond(f"✅ ذخیره شد: **{name}** (`{chain}`)")
             return
-        # balance: `.ولت TON addr` or `.ولت addr` or saved name
         chain_map = {
             "ton": "ton", "تون": "ton",
             "trx": "trx", "tron": "trx", "ترون": "trx",
@@ -373,7 +453,6 @@ async def handle_command(event, client, uid: int, text: str):
             msg = await _wallet_balance(rest, chain_map[sub])
             await status.edit(msg)
             return
-        # saved name?
         w = _load_wallets(uid)
         if sub in w:
             info = w[sub]
@@ -383,17 +462,15 @@ async def handle_command(event, client, uid: int, text: str):
             msg = await _wallet_balance(addr, chain)
             await status.edit(msg)
             return
-        # maybe sub is address itself
         if _detect_chain(sub):
             status = await event.respond("⏳ در حال استعلام...")
             msg = await _wallet_balance(sub)
             await status.edit(msg)
             return
-        await event.respond("⚠️ ورودی نامعتبر. `.ولت راهنما`")
+        await event.respond("⚠️ ورودی نامعتبر.\n" + HELP_TEXT)
         return
 
-    # ── gifts ──
-    if cmd in (".گیفت", ".گیفت‌ها", ".gift", ".gifts"):
+    if cmd in ("گیفت", "گیفت‌ها", "gift", "gifts"):
         status = await event.respond("🎁 در حال دریافت گیفت‌ها...")
         msg = await _list_gifts(client, peer="me", limit=20)
         try:
@@ -402,19 +479,19 @@ async def handle_command(event, client, uid: int, text: str):
             await event.respond(msg)
         return
 
-    # ── digikala ──
-    if cmd in (".دیجی", ".دیجیکالا", ".digi", ".digikala"):
-        body = t[len(cmd):].strip()
+    if cmd in ("دیجی", "دیجیکالا", "digi", "digikala"):
+        body = t.split(None, 1)[1] if len(t.split(None, 1)) > 1 else ""
         if event.is_reply and not body:
             reply = await event.get_reply_message()
             body = (reply.raw_text if reply else "") or ""
         pid = _extract_dk_id(body)
         if not pid:
             await event.respond(
-                "🛒 **دیجی‌کالا**\n\n"
-                "`.دیجی 12345678`\n"
-                "`.دیجی https://www.digikala.com/product/dkp-12345678/`\n"
-                "یا ریپلای روی پیام حاوی لینک + `.دیجی`"
+                "╭─ 🛒 **دیجی‌کالا** ─────\n"
+                "│ `دیجی 12345678`\n"
+                "│ `دیجی <لینک محصول>`\n"
+                "│ یا ریپلای + `دیجی`\n"
+                "╰────────────────────"
             )
             return
         status = await event.respond("🛒 در حال دریافت اطلاعات کالا...")
@@ -425,4 +502,4 @@ async def handle_command(event, client, uid: int, text: str):
             await event.respond(msg)
         return
 
-    await event.respond("⚠️ دستور ناشناخته.")
+    await event.respond(HELP_TEXT)
