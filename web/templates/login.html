@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}ورود · NEXUS{% endblock %}
+{% block content %}
+<header class="top">
+  <div class="brand">
+    <div class="logo">N</div>
+    <div>
+      <h1>NEXUS SELF</h1>
+      <p>پنل مدیریت و ساخت سشن</p>
+    </div>
+  </div>
+  <span class="pill"><span class="dot {{ 'on' if has_session else 'off' }}"></span>
+    {{ 'سشن موجود است' if has_session else 'بدون سشن' }}</span>
+</header>
+
+<div class="card" style="max-width:520px;margin:0 auto">
+  {% if default_password %}
+    <div class="warn">⚠️ رمز پیش‌فرض فعال است. متغیر <code>DASHBOARD_PASSWORD</code> را در Railway تنظیم کن.</div>
+  {% endif %}
+  {% if error %}<div class="error">{{ error }}</div>{% endif %}
+
+  {% if step == 'auth' %}
+    <h2 style="margin:0 0 6px;font-size:17px">ورود به پنل</h2>
+    <p class="muted" style="margin:0 0 18px">برای دیدن داشبورد رمز پنل را وارد کن.</p>
+    <form method="post" action="/login">
+      <label>رمز پنل</label>
+      <input type="password" name="password" autofocus required placeholder="••••••">
+      <button class="btn" style="width:100%;justify-content:center;margin-top:16px">ورود</button>
+    </form>
+
+  {% elif step == 'password' %}
+    <h2 style="margin:0 0 6px;font-size:17px">ورود به پنل</h2>
+    <p class="muted" style="margin:0 0 18px">رمز داشبورد را وارد کن.</p>
+    <form method="post" action="/login">
+      <label>رمز پنل</label>
+      <input type="password" name="password" autofocus required placeholder="••••••">
+      <button class="btn" style="width:100%;justify-content:center;margin-top:16px">ورود</button>
+    </form>
+
+  {% elif step == 'phone' %}
+    <div class="step"><span class="active"></span><span></span><span></span></div>
+    <h2 style="margin:0 0 6px;font-size:17px">اتصال اکانت تلگرام</h2>
+    <p class="muted" style="margin:0 0 18px">
+      شماره را با کد کشور وارد کن. کد تأیید داخل تلگرام (چت Telegram) ارسال می‌شود.
+    </p>
+    <form method="post" action="/login/session">
+      <label>شماره تلفن</label>
+      <input type="tel" name="phone" autofocus required placeholder="+989121234567" class="mono">
+      <button class="btn" style="width:100%;justify-content:center;margin-top:16px">ارسال کد</button>
+    </form>
+
+  {% elif step == 'code' %}
+    <div class="step"><span class="active"></span><span class="active"></span><span></span></div>
+    <h2 style="margin:0 0 6px;font-size:17px">کد تأیید</h2>
+    <p class="muted" style="margin:0 0 18px">کد ارسال‌شده به <code class="mono">{{ phone }}</code> را وارد کن.</p>
+    <form method="post" action="/login/code">
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>کد ۵ رقمی</label>
+      <input type="text" name="code" autofocus required placeholder="12345" class="mono" inputmode="numeric">
+      <button class="btn" style="width:100%;justify-content:center;margin-top:16px">تأیید</button>
+    </form>
+
+  {% elif step == 'twofa' %}
+    <div class="step"><span class="active"></span><span class="active"></span><span class="active"></span></div>
+    <h2 style="margin:0 0 6px;font-size:17px">رمز دو مرحله‌ای</h2>
+    <p class="muted" style="margin:0 0 18px">این اکانت رمز تأیید دومرحله‌ای دارد.</p>
+    <form method="post" action="/login/2fa">
+      <input type="hidden" name="token" value="{{ token }}">
+      <label>رمز دو مرحله‌ای</label>
+      <input type="password" name="password" autofocus required placeholder="••••••">
+      <button class="btn" style="width:100%;justify-content:center;margin-top:16px">ورود</button>
+    </form>
+
+  {% elif step == 'done' %}
+    <div class="ok">✅ اکانت <b>{{ me.first_name }}</b> (<span class="mono">{{ me.id }}</span>) با موفقیت متصل شد.</div>
+    <h2 style="margin:0 0 6px;font-size:17px">StringSession</h2>
+    <p class="muted" style="margin:0 0 12px">
+      سشن در دیتابیس ذخیره شد و ربات خودش بالا می‌آید. برای پایداری بیشتر، این مقدار را در Railway
+      به‌عنوان <code>SESSION_STRING</code> هم بگذار.
+    </p>
+    <pre id="session">{{ session }}</pre>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost" onclick="navigator.clipboard.writeText(document.getElementById('session').innerText);this.innerText='کپی شد ✓'">کپی سشن</button>
+      <a class="btn" href="/">رفتن به داشبورد</a>
+    </div>
+    <p class="muted" style="margin-top:14px">
+      ⚠️ این رشته کل دسترسی اکانت است؛ آن را جایی عمومی نگذار.
+    </p>
+  {% endif %}
+</div>
+
+<p class="muted" style="text-align:center;margin-top:18px">
+  <a href="/health">وضعیت سرویس</a>
+</p>
+{% endblock %}

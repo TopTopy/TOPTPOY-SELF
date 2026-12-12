@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% block title %}داشبورد · NEXUS{% endblock %}
+{% block content %}
+<header class="top">
+  <div class="brand">
+    <div class="logo">N</div>
+    <div>
+      <h1>NEXUS SELF</h1>
+      <p>داشبورد کنترل · نسخه {{ version }}</p>
+    </div>
+  </div>
+  <div class="row">
+    <span class="pill"><span class="dot {{ 'on' if running else 'off' }}"></span>
+      {{ 'آنلاین' if running else 'آفلاین' }}</span>
+    <a class="btn ghost" href="/logout">خروج</a>
+  </div>
+</header>
+
+{% if default_password %}
+  <div class="warn">⚠️ رمز پیش‌فرض پنل فعال است — <code>DASHBOARD_PASSWORD</code> را در Railway عوض کن.</div>
+{% endif %}
+
+{% if not running %}
+  <div class="card" style="margin-bottom:16px">
+    <h2 style="margin:0 0 8px;font-size:17px">🚀 اکانت متصل نیست</h2>
+    <p class="muted" style="margin:0 0 16px">
+      برای اینکه ربات روشن شود، یک اکانت تلگرام وصل کن. سشن ساخته‌شده در PostgreSQL ذخیره می‌شود
+      و ربات بلافاصله بالا می‌آید.
+    </p>
+    <a class="btn" href="/login/session">اتصال اکانت تلگرام</a>
+  </div>
+{% endif %}
+
+<div class="grid g4">
+  <div class="card stat">
+    <div class="k">اکانت</div>
+    <div class="v">
+      {% if me %}{{ me.first_name }}<br><small class="mono">{{ me.id }}</small>{% else %}—{% endif %}
+    </div>
+  </div>
+  <div class="card stat">
+    <div class="k">آپتایم</div>
+    <div class="v mono">{{ uptime }}</div>
+  </div>
+  <div class="card stat">
+    <div class="k">دیتابیس</div>
+    <div class="v">
+      {{ db_size }}<br>
+      <small>{{ 'متصل ✅' if db_ok else 'قطع ❌' }}</small>
+    </div>
+  </div>
+  <div class="card stat">
+    <div class="k">پلاگین</div>
+    <div class="v">{{ plugins }}<br><small>{{ features_on }} قابلیت فعال</small></div>
+  </div>
+</div>
+
+<h2 class="section">مصرف</h2>
+<div class="grid g4">
+  <div class="card stat"><div class="k">دستور اجراشده</div><div class="v">{{ commands }}</div></div>
+  <div class="card stat"><div class="k">پیام پردازش‌شده</div><div class="v">{{ messages }}</div></div>
+  <div class="card stat"><div class="k">آرشیو حذف</div><div class="v">{{ deleted }}</div></div>
+  <div class="card stat"><div class="k">منطقه زمانی</div><div class="v mono" style="font-size:14px">{{ timezone }}</div></div>
+</div>
+
+<h2 class="section">مولتی‌سشن / اشتراک</h2>
+<div class="grid g4">
+  <div class="card stat"><div class="k">کاربران فعال</div><div class="v">{{ multi_active }}</div></div>
+  <div class="card stat"><div class="k">کل ثبت‌شده</div><div class="v">{{ multi_total }}</div></div>
+  <div class="card stat"><div class="k">اشتراک معتبر</div><div class="v">{{ multi_valid }}</div></div>
+  <div class="card stat"><div class="k">فیش در انتظار</div><div class="v">{{ pending_payments }}</div></div>
+</div>
+<p class="muted" style="margin-top:8px">نقش این پروسه: <code>{{ process_role }}</code> · مدیریت: <code>.راهنما مولتی</code></p>
+
+<h2 class="section">خوشه Nodeها</h2>
+<div class="grid g4">
+  <div class="card stat"><div class="k">Node زنده</div><div class="v">{{ nodes_alive }}</div></div>
+  <div class="card stat"><div class="k">کل Node</div><div class="v">{{ nodes|length }}</div></div>
+  <div class="card stat"><div class="k">کاربران روی Node</div><div class="v">{{ nodes_load }}</div></div>
+  <div class="card stat"><div class="k">Runner محلی</div><div class="v">{% if local_runner %}{{ local_runner.running }}/{{ local_runner.capacity }}{% else %}—{% endif %}</div></div>
+</div>
+{% if nodes %}
+<div class="card" style="margin-top:12px">
+  <table>
+    <thead><tr><th>Node</th><th>Load</th><th>ظرفیت</th><th>وضعیت</th><th>آخرین نبض</th></tr></thead>
+    <tbody>
+      {% for n in nodes %}
+        <tr>
+          <td class="mono">#{{ n.id }}</td>
+          <td>{{ n.load }}</td>
+          <td>{{ n.capacity }}</td>
+          <td>{% if n.alive %}<span class="pill"><span class="dot on"></span>زنده</span>{% else %}<span class="pill"><span class="dot off"></span>قطع</span>{% endif %}</td>
+          <td class="mono" style="font-size:12px">{{ n.last_seen }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="muted">هنوز Nodeی heartbeat نداده. سرویس را با <code>ROLE=node NODE_ID=1</code> بالا بیاور.</p>
+{% endif %}
+
+<h2 class="section">قابلیت‌ها</h2>
+<div class="card">
+  <div class="chips">
+    {% for f in features %}
+      <span class="chip {{ 'on' if f.on else 'off' }}">{{ f.emoji }} {{ f.label }}</span>
+    {% endfor %}
+  </div>
+  <p class="muted" style="margin:14px 0 0">برای تغییر، از داخل تلگرام دستور <code>پنل</code> را بفرست.</p>
+</div>
+
+{% if top %}
+<h2 class="section">پرکاربردترین دستورات</h2>
+<div class="card">
+  <table>
+    <thead><tr><th>دستور</th><th>تعداد</th></tr></thead>
+    <tbody>
+      {% for row in top %}
+        <tr><td class="mono">{{ row.name }}</td><td>{{ row.uses }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<h2 class="section">دسترسی سریع</h2>
+<div class="row">
+  <a class="btn ghost" href="/login/session">🔄 تعویض اکانت / سشن جدید</a>
+  <a class="btn ghost" href="/api/stats">📊 API آمار</a>
+  <a class="btn ghost" href="/health">❤️ Healthcheck</a>
+</div>
+{% endblock %}

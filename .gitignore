@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+.venv/
+venv/
+*.session
+*.session-journal
+data/
+logs/
+.DS_Store
+.idea/
+.vscode/
+.ruff_cache/

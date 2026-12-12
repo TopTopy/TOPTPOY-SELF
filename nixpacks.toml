@@ -1,0 +1,10 @@
+# Nixpacks build for Railway.
+# "..." keeps the packages nixpacks' Python provider installs by default.
+[phases.setup]
+nixPkgs = ["...", "ffmpeg"]
+
+[phases.install]
+cmds = ["pip install --no-cache-dir -r requirements.txt"]
+
+[start]
+cmd = "python -u main.py"

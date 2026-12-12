@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}پنل من · NEXUS{% endblock %}
+{% block content %}
+<header class="top">
+  <div class="brand">
+    <div class="logo">N</div>
+    <div>
+      <h1>پنل من</h1>
+      <p>کاربر <code>{{ uid }}</code> · {{ status_fa }}</p>
+    </div>
+  </div>
+  <div class="row">
+    <a class="btn ghost" href="/u/logout">خروج</a>
+  </div>
+</header>
+
+<div class="grid g4">
+  <div class="card stat"><div class="k">وضعیت</div><div class="v" style="font-size:16px">{{ status_fa }}</div></div>
+  <div class="card stat"><div class="k">پلن</div><div class="v" style="font-size:16px">{{ plan }}</div></div>
+  <div class="card stat"><div class="k">انقضا</div><div class="v" style="font-size:14px">{{ expires }}</div></div>
+  <div class="card stat"><div class="k">Node</div><div class="v">{{ node_id or '—' }}</div></div>
+</div>
+
+<div class="grid g4" style="margin-top:12px">
+  <div class="card stat"><div class="k">در حال اجرا</div><div class="v">{% if running %}🟢 بله{% else %}🔴 خیر{% endif %}</div></div>
+  <div class="card stat"><div class="k">پنل‌بات</div><div class="v" style="font-size:14px">{% if pbot %}@{{ pbot }}{% else %}—{% endif %}</div></div>
+  <div class="card stat"><div class="k">روز مانده</div><div class="v">{{ days_left }}</div></div>
+  <div class="card stat"><div class="k">شماره</div><div class="v" style="font-size:13px">{{ phone or '—' }}</div></div>
+</div>
+
+<h2 class="section">راهنما</h2>
+<div class="card">
+  <p class="muted" style="margin:0;line-height:1.9">
+    ۱) اگر سشن نداری، در ربات مدیریت <code>/login</code> را بزن و اکانت را وصل کن.<br>
+    ۲) برای پنل دکمه‌ای داخل تلگرام: <code>/panelbot TOKEN</code> (با /setinline در BotFather).<br>
+    ۳) در هر چت دستور <code>.راهنما</code> و <code>.پنل</code> را بزن.<br>
+    ۴) کد ورود وب‌پنل ۱۵ دقیقه اعتبار دارد؛ دوباره از ربات <code>/webpanel</code> بگیر.
+  </p>
+</div>
+
+{% if is_admin %}
+<p class="muted" style="margin-top:16px"><a href="/">داشبورد ادمین سیستم</a></p>
+{% endif %}
+{% endblock %}
