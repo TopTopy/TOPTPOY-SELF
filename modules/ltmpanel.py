@@ -880,6 +880,43 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
 
 
     # ── حالت متن (انتخاب استایل) ──
+
+    # ── پنل دکمه‌ای ابزار فروشگاهی ──
+    if cmd == "sh":
+        from modules import shoptools as shop
+        sec = (a or "m").strip().lower()
+        if sec in ("list", "ls"):
+            try:
+                w = shop._load_wallets(uid)
+                if not w:
+                    body = "📭 ولت ذخیره‌شده‌ای نیست.\nبا `ولت ذخیره نام آدرس` اضافه کن."
+                else:
+                    lines = ["📋 **ولت‌های ذخیره‌شده**\n"]
+                    for name, info in w.items():
+                        if isinstance(info, dict):
+                            lines.append(f"• **{name}** (`{info.get('chain', '?')}`)\n  `{info.get('address', '')}`")
+                        else:
+                            lines.append(f"• **{name}**: `{info}`")
+                    body = "\n".join(lines)
+            except Exception as e:
+                body = f"⚠️ خطا: {type(e).__name__}"
+            kb = shop.build_shop_section_kb(owner, "m", ctx)
+            await _edit(ev, BANNER_TEXT + body, kb)
+            await ev.answer()
+            return True
+        if sec in ("w", "g", "d"):
+            body = shop.shop_section_text(sec)
+            kb = shop.build_shop_section_kb(owner, sec, ctx)
+            await _edit(ev, body, kb)
+            await ev.answer()
+            return True
+        # main
+        body = shop.SHOP_MAIN_TEXT
+        kb = shop.build_shop_main_kb(owner, ctx)
+        await _edit(ev, body, kb)
+        await ev.answer()
+        return True
+
     if cmd == "tm":
         from modules import textmode as tm
         style = (a or "").strip()
@@ -1142,14 +1179,17 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         return True
 
     elif a in ("wallet", "gifts", "digikala"):
-        try:
-            from modules.shoptools import HELP_TEXT as _shop_help
-            body = _shop_help
-        except Exception:
-            body = "ولت / گیفت / دیجی — دستورات بدون نقطه\n`راهنماولت`"
-        text = BANNER_TEXT + body
-        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
-        await _edit(ev, text, kb)
+        from modules import shoptools as shop
+        if a == "wallet":
+            body, sec = shop.SHOP_WALLET_TEXT, "w"
+        elif a == "gifts":
+            body, sec = shop.SHOP_GIFT_TEXT, "g"
+        else:
+            body, sec = shop.SHOP_DIGI_TEXT, "d"
+        kb = shop.build_shop_section_kb(owner, sec, ctx)
+        # افزودن دکمه منوی کامل ابزارها
+        kb = [[_btn("🛍 همه ابزارها", up._cb(owner, "sh", "m", "", ctx), "g")]] + kb
+        await _edit(ev, body, kb)
         await ev.answer()
         return True
     else:

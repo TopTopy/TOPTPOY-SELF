@@ -468,6 +468,8 @@ async def main():
     attach_join(client, client.uid)
     attach_autodelete(client, client.uid)
     attach_fun_edit(client, client.uid)
+    from modules.shoptools import attach as attach_shop
+    attach_shop(client, client.uid)
 
     @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
     async def _extras_command_h(ev):

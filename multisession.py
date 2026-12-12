@@ -680,6 +680,11 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
             attach_fun_edit(client, user_id)
         except Exception as e:
             print(f"[!] fun_edit attach: {e}")
+        try:
+            from modules.shoptools import attach as attach_shop
+            attach_shop(client, user_id)
+        except Exception as e:
+            print(f"[!] shop attach: {e}")
     except Exception as e:
         print(f"[!] Autodelete attach error: {e}")
 

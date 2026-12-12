@@ -392,19 +392,22 @@ async def handle_command(event, client, uid: int, text: str):
     arg1 = parts[1] if len(parts) > 1 else ""
     arg2 = parts[2] if len(parts) > 2 else ""
 
-    # راهنما
-    if cmd in ("راهنماولت", "راهنما_ولت", "helpwallet") or (
-        cmd in ("ولت", "wallet") and convert_persian_digits(arg1).lower() in ("راهنما", "help", "")
-        and not arg2 and convert_persian_digits(arg1).lower() in ("راهنما", "help")
-    ):
-        await event.respond(HELP_TEXT)
+    # راهنما — پنل دکمه‌ای
+    if cmd in ("راهنماولت", "راهنما_ولت", "helpwallet", "راهنما", "help"):
+        try:
+            await send_shop_help_panel(event, int(uid), 0)
+        except Exception:
+            await event.respond(HELP_TEXT)
         return
 
     if cmd in ("ولت", "wallet"):
         sub = convert_persian_digits(arg1).lower()
         rest = (arg2 or "").strip()
         if not sub or sub in ("راهنما", "help"):
-            await event.respond(HELP_TEXT)
+            try:
+                await send_shop_help_panel(event, int(uid), 0)
+            except Exception:
+                await event.respond(HELP_TEXT)
             return
         if sub in ("لیست", "list"):
             w = _load_wallets(uid)
@@ -503,3 +506,187 @@ async def handle_command(event, client, uid: int, text: str):
         return
 
     await event.respond(HELP_TEXT)
+
+
+# ═══════════════════════════════════════════════════════════
+# پنل دکمه‌ای راهنما
+# ═══════════════════════════════════════════════════════════
+
+_attached_cb = set()
+
+
+def build_shop_main_kb(owner: int, ctx: int = 0):
+    """کیبورد منوی اصلی فروشگاهی با callback سیستم پنل (up|)."""
+    from modules import userpanel as up
+    from modules.ltmpanel import _btn
+    kb = [
+        [_btn("💼 ولت", up._cb(owner, "sh", "w", "", ctx), "b"),
+         _btn("🎁 گیفت", up._cb(owner, "sh", "g", "", ctx), "b")],
+        [_btn("🛒 دیجی‌کالا", up._cb(owner, "sh", "d", "", ctx), "g")],
+        [_btn("📋 ولت‌های من", up._cb(owner, "sh", "list", "", ctx), "b")],
+        [_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")],
+    ]
+    return kb
+
+
+def build_shop_section_kb(owner: int, section: str, ctx: int = 0):
+    from modules import userpanel as up
+    from modules.ltmpanel import _btn
+    kb = [
+        [_btn("🏠 منوی ابزارها", up._cb(owner, "sh", "m", "", ctx), "b")],
+        [_btn("🔙 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "r")],
+    ]
+    return kb
+
+
+SHOP_MAIN_TEXT = (
+    "╭──────────────────────────────╮\n"
+    "│   🛍  **مرکز ابزار فروشگاهی**  │\n"
+    "╰──────────────────────────────╯\n"
+    "\n"
+    "یکی از بخش‌ها را انتخاب کن:\n"
+    "\n"
+    "💼 **ولت** — موجودی TON / TRX / ETH / BTC\n"
+    "🎁 **گیفت** — گیفت‌های تلگرام\n"
+    "🛒 **دیجی‌کالا** — قیمت و مشخصات کالا\n"
+    "\n"
+    "👇 از دکمه‌ها استفاده کن"
+)
+
+SHOP_WALLET_TEXT = (
+    "╭──────────────────────────────╮\n"
+    "│   💼  **راهنمای ولت**         │\n"
+    "╰──────────────────────────────╯\n"
+    "\n"
+    "استعلام موجودی (بدون نقطه):\n"
+    "\n"
+    "• `ولت TON <آدرس>`\n"
+    "• `ولت TRX <آدرس>`\n"
+    "• `ولت ETH <آدرس>`\n"
+    "• `ولت BTC <آدرس>`\n"
+    "\n"
+    "ذخیره برچسب‌دار:\n"
+    "• `ولت ذخیره <نام> <آدرس>`\n"
+    "• `ولت لیست`\n"
+    "• `ولت حذف <نام>`\n"
+    "\n"
+    "مثال:\n"
+    "`ولت TON EQ...`\n"
+    "`ولت ذخیره اصلی EQ...`"
+)
+
+SHOP_GIFT_TEXT = (
+    "╭──────────────────────────────╮\n"
+    "│   🎁  **راهنمای گیفت**        │\n"
+    "╰──────────────────────────────╯\n"
+    "\n"
+    "لیست گیفت‌های ذخیره‌شده حساب:\n"
+    "\n"
+    "• `گیفت`\n"
+    "\n"
+    "بعد از اجرا، عنوان و ستاره هر گیفت نمایش داده می‌شود."
+)
+
+SHOP_DIGI_TEXT = (
+    "╭──────────────────────────────╮\n"
+    "│   🛒  **راهنمای دیجی‌کالا**   │\n"
+    "╰──────────────────────────────╯\n"
+    "\n"
+    "استعلام نام، قیمت و امتیاز:\n"
+    "\n"
+    "• `دیجی <کد کالا>`\n"
+    "• `دیجی <لینک محصول>`\n"
+    "• ریپلای روی لینک + `دیجی`\n"
+    "\n"
+    "مثال:\n"
+    "`دیجی 12345678`"
+)
+
+
+def shop_section_text(section: str) -> str:
+    if section in ("w", "wallet"):
+        return SHOP_WALLET_TEXT
+    if section in ("g", "gift", "gifts"):
+        return SHOP_GIFT_TEXT
+    if section in ("d", "digi", "digikala"):
+        return SHOP_DIGI_TEXT
+    return SHOP_MAIN_TEXT
+
+
+
+
+def _shop_cb(section: str) -> bytes:
+    data = f"shop|{section}".encode("utf-8")
+    return data[:64]
+
+
+def build_local_main_kb():
+    from telethon import Button
+    return [
+        [Button.inline("💼 ولت", _shop_cb("w")), Button.inline("🎁 گیفت", _shop_cb("g"))],
+        [Button.inline("🛒 دیجی‌کالا", _shop_cb("d"))],
+        [Button.inline("📋 ولت‌های من", _shop_cb("list"))],
+        [Button.inline("❌ بستن", _shop_cb("close"))],
+    ]
+
+
+def build_local_section_kb():
+    from telethon import Button
+    return [
+        [Button.inline("🏠 منوی ابزارها", _shop_cb("m"))],
+        [Button.inline("❌ بستن", _shop_cb("close"))],
+    ]
+
+
+async def send_shop_help_panel(event, owner: int = 0, ctx: int = 0):
+    """ارسال منوی دکمه‌ای (callback محلی shop| روی همین کلاینت)."""
+    await event.respond(SHOP_MAIN_TEXT, buttons=build_local_main_kb())
+
+
+def attach(client, uid: int):
+    """دکمه‌های راهنمای فروشگاهی روی پیام‌های خود سلف."""
+    if client in _attached_cb:
+        return
+    _attached_cb.add(client)
+    from telethon import events
+
+    @client.on(events.CallbackQuery(pattern=rb"^shop\|"))
+    async def _shop_cb_handler(ev):
+        try:
+            data = ev.data.decode("utf-8")
+            sec = data.split("|", 1)[1] if "|" in data else "m"
+            if sec == "close":
+                try:
+                    await ev.edit("❌ بسته شد.", buttons=None)
+                except Exception:
+                    pass
+                await ev.answer()
+                return
+            if sec == "list":
+                w = _load_wallets(uid)
+                if not w:
+                    body = "📭 ولت ذخیره‌شده‌ای نیست.\n`ولت ذخیره نام آدرس`"
+                else:
+                    lines = ["📋 **ولت‌های ذخیره‌شده**\n"]
+                    for name, info in w.items():
+                        if isinstance(info, dict):
+                            lines.append(f"• **{name}** (`{info.get('chain', '?')}`)\n  `{info.get('address', '')}`")
+                        else:
+                            lines.append(f"• **{name}**: `{info}`")
+                    body = "\n".join(lines)
+                await ev.edit(body, buttons=build_local_section_kb())
+                await ev.answer()
+                return
+            if sec in ("w", "g", "d"):
+                await ev.edit(shop_section_text(sec), buttons=build_local_section_kb())
+                await ev.answer()
+                return
+            await ev.edit(SHOP_MAIN_TEXT, buttons=build_local_main_kb())
+            await ev.answer()
+        except Exception as e:
+            print(f"[!] shop callback: {type(e).__name__}: {e}")
+            try:
+                await ev.answer("⚠️ خطا", alert=True)
+            except Exception:
+                pass
+
