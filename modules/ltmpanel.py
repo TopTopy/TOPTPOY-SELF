@@ -357,23 +357,23 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
 
     if page == 1:
         kb = [
-            [_btn("۱   چهره", up._cb(owner, "dk", "face", "", ctx), "g")],
-            [_btn("۲   حرف", up._cb(owner, "dk", "talk", "", ctx), "b")],
-            [_btn("۳   هسته", up._cb(owner, "dk", "core", "", ctx), "r")],
-            [_btn("۴   آرشیو", up._cb(owner, "sp", "2", "", ctx), "b")],
-            [_btn("خروج", up._cb(owner, "mn", "", "", ctx), "r")],
+            [_btn("ساعت نام", up._cb(owner, "desc", "clock", "p1", ctx), "b"),
+             _btn("ساعت بیو", up._cb(owner, "desc", "bio_clock", "p1", ctx), "b")],
+            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "g")],
+            [_btn("پاسخ خودکار", up._cb(owner, "desc", "autoreply", "p2", ctx), "b"),
+             _btn("حالت مخفی", up._cb(owner, "desc", "show", "p1", ctx), "b")],
+            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
+            [_btn("منشی", up._cb(owner, "desc", "secretary", "p2", ctx), "b"),
+             _btn("اطلاعات", up._cb(owner, "desc", "info", "p1", ctx), "b")],
         ]
-        text = (
-            "▲\n"
-            "**SELF DECK**\n"
-            "╱────────────────╲\n"
-            "۱  چهره     اسم، ساعت، مخفی\n"
-            "۲  حرف      پاسخ و منشی\n"
-            "۳  هسته     تنظیم، اطلاعات\n"
-            "۴  آرشیو    بقیه قابلیت‌ها\n"
-            "╲────────────────╱\n"
-            + _expire_text(owner)
-        )
+        if total > 1:
+            kb.append([
+                _btn("قبلی", up._cb(owner, "sp", str(total), "", ctx), "b"),
+                _btn(f"1/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
+                _btn("بعدی", up._cb(owner, "sp", "2", "", ctx), "b"),
+            ])
+        kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
+        text = BANNER_TEXT + "**مدیریت سلف**\nیکی را انتخاب کن:"
         return text, kb
 
     rest_page = page - 1
@@ -386,8 +386,8 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         if not f:
             continue
         src_page = f.get("page", "p1")
-        label = (_feat_mark(uid, ctx, fid, f) + (f.get("label") or fid))[:28]
-        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), "g" if _is_on(uid, ctx, fid) else "b"))
+        label = re.sub(r'^[^\w؀-ۿ]+', '', f.get("label", fid)).strip() or fid
+        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), "g"))
         if len(row) == 2:
             kb.append(row)
             row = []
@@ -397,12 +397,12 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
     prev_p = page - 1 if page > 1 else total
     next_p = page + 1 if page < total else 1
     kb.append([
-        _btn("◀", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
+        _btn("قبلی", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
         _btn(f"{page}/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
-        _btn("▶", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
+        _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
     ])
-    kb.append([_btn("مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "r")])
-    text = _frame("لیست کامل", f"صفحه {page} از {total}\n● روشن   ○ خاموش   ▸ اجرا")
+    kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
+    text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه {page} از {total}"
     return text, kb
 
 
@@ -474,11 +474,7 @@ def build_feature_page(owner, uid, ctx, feat_id, page):
     for label, cmd, a, b in f.get("nav", []):
         kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
 
-    zone = PAGES.get(back_page, ("", "زون"))[1]
-    kb.append([
-        _btn(f"زون {zone}", up._cb(owner, "cg", back_page, "", ctx), "b"),
-        _btn("هاب", up._cb(owner, "sm", "", "", ctx), "r"),
-    ])
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")])
     body = f["desc"] + extra
     return _frame(f["label"], body), kb
 
