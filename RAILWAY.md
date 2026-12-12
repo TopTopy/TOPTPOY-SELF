@@ -5,7 +5,20 @@
 2. **Deploy from GitHub** → ریپوی `TopTopy/TOPTPOY-SELF`
 3. یک سرویس ساخته می‌شود (همین یک سرویس کافی است)
 
-## ۲) Volume (حیاتی)
+
+## سشن پایدار در PostgreSQL (پیشنهادی)
+
+از این نسخه، سشن تلگرام هر کاربر به‌صورت **StringSession رمزنگاری‌شده** در PostgreSQL
+(جدول `kv` با namespace=`sessions`) ذخیره می‌شود.
+
+- با هر لاگین/استارت موفق، سشن در DB نوشته می‌شود.
+- بعد از دیپلوی جدید، سلف‌ها از روی DB دوباره بالا می‌آیند — حتی بدون Volume برای `/app/sessions`.
+- متغیر لازم: `DATABASE_URL` (یا `DATABASE_PUBLIC_URL` / `POSTGRES_URL`).
+- برای رمزنگاری قوی‌تر می‌توانی `HOST_KEY` ثابت هم ست کنی تا بین دیپلوی‌ها یکسان بماند.
+
+Volume برای sessions دیگر اجباری نیست، ولی برای کش لوکال و فایل‌های settings هنوز مفید است.
+
+## ۲) Volume (اختیاری‌تر با Postgres)
 بدون Volume بعد از هر دیپلوی سشن‌ها پاک می‌شوند.
 
 - روی سرویس → **Settings → Volumes** → **Add Volume**

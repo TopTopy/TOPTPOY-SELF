@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, Tuple, Optional, Callable
 from telethon import TelegramClient, events
 from telethon.errors import RPCError
+from telethon.sessions import StringSession
 
 from modules.autocatch import autocatch_command, handle_autocatch_trigger
 from modules.autobat import autobat_command, handle_autobat_trigger, handle_manual_bat
@@ -721,9 +722,128 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
     except Exception:
         pass
 
+
 def get_session_filepath(user_id: int) -> str:
     ensure_environment_directories()
     return str(SESSIONS_DIR / f"session_{user_id}.session")
+
+
+def _load_session_string_from_db(user_id: int):
+    """سشن ذخیره‌شده در PostgreSQL/cluster DB را برمی‌گرداند (رمزگشایی‌شده)."""
+    try:
+        from cluster_db import get_db
+        rec = get_db().get("sessions", str(user_id), None)
+        if not rec:
+            return None
+        raw = rec.get("sess") if isinstance(rec, dict) else rec
+        if not raw or not isinstance(raw, str):
+            return None
+        try:
+            from cluster import dec
+            return dec(raw)
+        except Exception:
+            return raw
+    except Exception as exc:
+        print(f"[!] load session from DB failed for {user_id}: {type(exc).__name__}: {exc}")
+        return None
+
+
+def persist_user_session(user_id: int, client: TelegramClient) -> bool:
+    """سشن Telethon را به‌صورت StringSession رمزنگاری‌شده در DB ذخیره می‌کند.
+    با این کار بعد از دیپلوی/ری‌استارت فایل لوکال لازم نیست و سلف خراب نمی‌شود.
+    """
+    try:
+        session_str = StringSession.save(client.session)
+        if not session_str:
+            return False
+        try:
+            from cluster import enc
+            stored = enc(session_str)
+        except Exception:
+            stored = session_str
+        payload = {
+            "sess": stored,
+            "saved_at": time.time(),
+            "user_id": int(user_id),
+        }
+        from cluster_db import get_db
+        get_db().put("sessions", str(user_id), payload)
+        # همگام‌سازی فلگ در bot_data برای resume
+        try:
+            async_not_needed = True
+            data = load_bot_data()
+            u = data.setdefault("users", {}).setdefault(str(user_id), {})
+            u["has_session"] = True
+            u["session_saved_at"] = payload["saved_at"]
+            save_bot_data(data)
+        except Exception as meta_err:
+            print(f"[!] session meta update failed: {type(meta_err).__name__}")
+        # کش لوکال اختیاری (کمک وقتی DB موقتاً در دسترس نیست)
+        try:
+            ensure_environment_directories()
+            cache = SESSIONS_DIR / f"session_{user_id}.string"
+            cache.write_text(session_str, encoding="utf-8")
+            try:
+                os.chmod(cache, 0o600)
+            except OSError:
+                pass
+        except Exception:
+            pass
+        print(f"[+] Session persisted to DB for user {user_id}")
+        return True
+    except Exception as exc:
+        print(f"[!] persist_user_session({user_id}) failed: {type(exc).__name__}: {exc}")
+        return False
+
+
+def clear_persisted_session(user_id: int) -> None:
+    """پاک‌کردن سشن از DB و کش لوکال (لاگ‌اوت)."""
+    try:
+        from cluster_db import get_db
+        get_db().delete("sessions", str(user_id))
+    except Exception as exc:
+        print(f"[!] clear session DB failed for {user_id}: {type(exc).__name__}")
+    for path in (
+        Path(get_session_filepath(user_id)),
+        SESSIONS_DIR / f"session_{user_id}.string",
+        Path(get_session_filepath(user_id) + "-journal"),
+        Path(get_session_filepath(user_id) + "-wal"),
+        Path(get_session_filepath(user_id) + "-shm"),
+    ):
+        try:
+            if path.exists():
+                path.unlink()
+        except OSError:
+            pass
+
+
+def _resolve_session_for_user(user_id: int):
+    """اولویت: StringSession از DB → کش .string → فایل SQLite Telethon."""
+    session_str = _load_session_string_from_db(user_id)
+    if not session_str:
+        cache = SESSIONS_DIR / f"session_{user_id}.string"
+        if cache.exists():
+            try:
+                session_str = cache.read_text(encoding="utf-8").strip()
+            except OSError:
+                session_str = None
+    if session_str:
+        return StringSession(session_str)
+    session_file_prefix = str(SESSIONS_DIR / f"session_{user_id}")
+    if Path(session_file_prefix + ".session").exists():
+        return session_file_prefix
+    # سشن خالی — فقط برای لاگین تازه معنا دارد
+    return StringSession()
+
+
+def user_has_stored_session(user_id: int) -> bool:
+    if _load_session_string_from_db(user_id):
+        return True
+    if (SESSIONS_DIR / f"session_{user_id}.string").exists():
+        return True
+    if Path(get_session_filepath(user_id)).exists():
+        return True
+    return False
 
 async def start_user_client(user_id, api_id, api_hash, proxy_kwargs=None, device_model=None, system_version=None, app_version=None, lang_code="en", system_lang_code="en"):
     """شروع سشن یک کاربر؛ با قفل کاربر، تا دو اتصال همزمان برای یک سشن ساخته نشود."""
@@ -754,7 +874,7 @@ async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None
             pass
     
     ensure_environment_directories()
-    session_file_prefix = str(SESSIONS_DIR / f"session_{user_id}")
+    session_obj = _resolve_session_for_user(user_id)
     proxy_options = proxy_kwargs or {}
     client_kwargs = {**proxy_options}
     if device_model: client_kwargs["device_model"] = device_model
@@ -763,7 +883,7 @@ async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None
     if lang_code: client_kwargs["lang_code"] = lang_code
     if system_lang_code: client_kwargs["system_lang_code"] = system_lang_code
 
-    user_client = TelegramClient(session_file_prefix, api_id, api_hash, **client_kwargs)
+    user_client = TelegramClient(session_obj, api_id, api_hash, **client_kwargs)
     try:
         # 🆕 timeout 30 ثانیه‌ای برای connect (جلوگیری از قفل شدن)
         try:
@@ -789,6 +909,13 @@ async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None
         active_user_clients[actual_user_id] = user_client
         if user_id != actual_user_id:
             active_user_clients[user_id] = user_client
+        # ذخیره دائمی سشن در PostgreSQL تا با دیپلوی از بین نرود
+        try:
+            persist_user_session(actual_user_id, user_client)
+            if user_id != actual_user_id:
+                persist_user_session(user_id, user_client)
+        except Exception as persist_err:
+            print(f"[!] Could not persist session for {actual_user_id}: {persist_err}")
         full_name = account_info.first_name or "User"
         handle_name = f"@{account_info.username}" if account_info.username else "N/A"
         return True, f"سشن با موفقیت آنلاین شد: {full_name} ({handle_name})"
@@ -811,10 +938,7 @@ async def stop_user_client(user_id: int, logout: bool = False) -> bool:
             await target_client.disconnect()
         except Exception as e: pass
     if logout:
-        session_path = Path(get_session_filepath(user_id))
-        if session_path.exists():
-            try: session_path.unlink()
-            except: pass
+        clear_persisted_session(user_id)
     return True
 
 async def resume_all_sessions(main_config: dict) -> None:
@@ -853,9 +977,8 @@ async def resume_all_sessions(main_config: dict) -> None:
                 skipped_users += 1
                 continue
 
-            session_file = Path(get_session_filepath(target_user_id))
-            if not session_file.exists():
-                print(f"[!] Session file missing for active user {target_user_id}; marking inactive.")
+            if not user_has_stored_session(target_user_id):
+                print(f"[!] No stored session (DB/file) for active user {target_user_id}; marking inactive.")
                 await _mark_user_inactive(target_user_id)
                 skipped_users += 1
                 continue
