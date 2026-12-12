@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""🎛 پنل متنی فشرده‌ی سلف‌بات — ۴ صفحه، هر قابلیت با توضیح"""
+"""پنل هاب NEXUS — زون، وضعیت زنده روی دکمه، کارت قابلیت."""
 import asyncio
 import json
 import re
@@ -19,18 +19,17 @@ _COLORS = {"g": "bg_success", "b": "bg_primary", "r": "bg_danger"}
 _me = {}
 
 BANNER_TEXT = (
-    "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
-    "👑 **SelfSazNuLlBot** 👑\n"
-    "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n\n"
+    "▣ **NEXUS**  ·  کنترل سلف\n"
+    "▁▂▃▄▅▆▇█▇▆▅▄▃▂▁\n"
 )
 
 PAGES = {
-    "p1": ("🌐", "عمومی"),
-    "p2": ("🤖", "خودکار"),
-    "p3": ("🎮", "بازی"),
-    "p4": ("🛡", "امنیت"),
-    "p5": ("🧰", "ابزارها"),
-    "p6": ("👤", "ظاهر"),
+    "p1": ("◈", "عمومی"),
+    "p2": ("⟳", "خودکار"),
+    "p3": ("♟", "بازی"),
+    "p4": ("⛨", "امنیت"),
+    "p5": ("⚒", "ابزار"),
+    "p6": ("✧", "ظاهر"),
 }
 
 # صفحه‌های قدیمی (برای دکمه‌ی بازگشت از لیست‌ها و تنظیمات) به صفحه‌ی جدید
@@ -258,14 +257,41 @@ def _is_on(uid: int, ctx: int, feat: str) -> bool:
         return bool(ad_get(uid).get("enabled"))
     return False
 
+def _zone_on_count(uid, ctx, key) -> tuple:
+    ids = [fid for fid, f in FEATURES.items() if f["page"] == key and f.get("kind") == "toggle"]
+    on = sum(1 for fid in ids if _is_on(uid, ctx, fid))
+    return on, len(ids)
+
+
+def _feat_mark(uid, ctx, fid, f) -> str:
+    kind = f.get("kind")
+    if kind == "toggle":
+        return "● " if _is_on(uid, ctx, fid) else "○ "
+    if kind == "run":
+        return "▸ "
+    return "› "
+
+
+def _frame(title: str, body: str) -> str:
+    return (
+        f"{BANNER_TEXT}"
+        f"**{title}**\n"
+        f"┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n"
+        f"{body}"
+    )
+
 
 def build_main(owner, uid, ctx=0):
+    me = _me.get(uid)
+    name_ = getattr(me, "first_name", "") if me else ""
+    who = name_ or "سلف"
     kb = [
-        [_btn("حساب کاربری", up._cb(owner, "acc", "", "", ctx), "b"),
-         _btn("مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "b")],
-        [_btn("بستن پنل", up._cb(owner, "cl", "", "", ctx), "r")],
+        [_btn("◉ هاب کنترل", up._cb(owner, "sm", "", "", ctx), "g")],
+        [_btn("حساب", up._cb(owner, "acc", "", "", ctx), "b"),
+         _btn("وضعیت", up._cb(owner, "desc", "stats", "p5", ctx), "b")],
+        [_btn("بستن", up._cb(owner, "cl", "", "", ctx), "r")],
     ]
-    text = BANNER_TEXT + "**پنل مدیریت**\nیکی از گزینه‌ها را انتخاب کنید:"
+    text = _frame("ورودی", f"سلام {who}\nهاب را باز کن؛ هر زون جداست.")
     return text, kb
 
 
@@ -312,16 +338,17 @@ def _self_total_pages() -> int:
 def build_self_settings_menu(owner, uid, ctx=0):
     """زیرمنوی تنظیمات سلف: بازنشانی و پینگ."""
     kb = [
-        [_btn("بازنشانی", up._cb(owner, "desc", "reset", "p1", ctx), "r"),
-         _btn("پینگ", up._cb(owner, "desc", "ping", "p1", ctx), "b")],
-        [_btn("بازگشت", up._cb(owner, "sm", "", "", ctx), "r")],
+        [_btn("پینگ", up._cb(owner, "desc", "ping", "p1", ctx), "b"),
+         _btn("آمار", up._cb(owner, "desc", "stats", "p5", ctx), "b")],
+        [_btn("بازنشانی کامل", up._cb(owner, "desc", "reset", "p1", ctx), "r")],
+        [_btn("بازگشت به هاب", up._cb(owner, "sm", "", "", ctx), "b")],
     ]
-    text = BANNER_TEXT + "**تنظیمات سلف**\n\nبازنشانی همه تنظیمات یا تست پینگ."
+    text = _frame("سیستم", "پینگ، آمار زنده، یا بازنشانی همه تنظیمات.")
     return text, kb
 
 
 def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
-    """صفحه ۱ چیدمان درخواستی؛ صفحه ۲+ لیست بقیه قابلیت‌ها بدون ایموجی."""
+    """هاب زون‌ها. صفحه ۲ به بعد لیست فشرده همه قابلیت‌هاست."""
     try:
         page = int(page)
     except Exception:
@@ -333,35 +360,36 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         page = total
 
     if page == 1:
-        kb = [
-            # ردیف ۱
-            [_btn("ساعت نام", up._cb(owner, "desc", "clock", "p1", ctx), "b"),
-             _btn("ساعت بیو", up._cb(owner, "desc", "bio_clock", "p1", ctx), "b")],
-            # ردیف ۲ — دکمه بزرگ
-            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "g")],
-            # ردیف ۳
-            [_btn("پاسخ خودکار", up._cb(owner, "desc", "autoreply", "p2", ctx), "b"),
-             _btn("حالت مخفی", up._cb(owner, "desc", "show", "p1", ctx), "b")],
-            # ردیف ۴ — فقط نمایش انقضا
-            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
-            # ردیف ۵
-            [_btn("منشی", up._cb(owner, "desc", "secretary", "p2", ctx), "b"),
-             _btn("اطلاعات", up._cb(owner, "desc", "info", "p1", ctx), "b")],
-        ]
-        if total > 1:
-            kb.append([
-                _btn("قبلی", up._cb(owner, "sp", str(total), "", ctx), "b"),
-                _btn(f"1/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
-                _btn("بعدی", up._cb(owner, "sp", "2", "", ctx), "b"),
-            ])
-        kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
-        text = BANNER_TEXT + "**مدیریت سلف**\nیکی را انتخاب کن:"
-        return text, kb
+        rows = []
+        keys = list(PAGES)
+        for i in range(0, len(keys), 2):
+            row = []
+            for k in keys[i:i + 2]:
+                ic, name = PAGES[k]
+                on, n = _zone_on_count(uid, ctx, k)
+                badge = f" {on}" if n else ""
+                row.append(_btn(f"{ic} {name}{badge}", up._cb(owner, "cg", k, "", ctx), "g" if on else "b"))
+            rows.append(row)
+        rows.append([
+            _btn("سیستم", up._cb(owner, "ss", "", "", ctx), "r"),
+            _btn("لیست کامل", up._cb(owner, "sp", "2", "", ctx), "b"),
+        ])
+        rows.append([
+            _btn("حساب", up._cb(owner, "acc", "", "", ctx), "b"),
+            _btn("خانه", up._cb(owner, "mn", "", "", ctx), "r"),
+        ])
+        bits = []
+        for k, (ic, name) in PAGES.items():
+            on, n = _zone_on_count(uid, ctx, k)
+            if n:
+                bits.append(f"{ic} {name}  {on}/{n}")
+        body = "\n".join(bits) if bits else "زونی برای نمایش نیست."
+        text = _frame("هاب", "عدد کنار اسم = قابلیت روشن.\n\n" + body)
+        return text, rows
 
-    # صفحات بعدی
-    rest_page = page - 1  # 1-based index into SELF_MENU_ORDER pages
-    start = (rest_page - 1) * SELF_ITEMS_PER_PAGE
-    chunk = SELF_MENU_ORDER[start:start + SELF_ITEMS_PER_PAGE]
+    rest_page = page - 1
+    start_i = (rest_page - 1) * SELF_ITEMS_PER_PAGE
+    chunk = SELF_MENU_ORDER[start_i:start_i + SELF_ITEMS_PER_PAGE]
     kb = []
     row = []
     for fid in chunk:
@@ -369,8 +397,8 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         if not f:
             continue
         src_page = f.get("page", "p1")
-        label = re.sub(r'^[^\w؀-ۿ]+', '', f.get("label", fid)).strip() or fid
-        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), "g"))
+        label = (_feat_mark(uid, ctx, fid, f) + (f.get("label") or fid))[:28]
+        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), "g" if _is_on(uid, ctx, fid) else "b"))
         if len(row) == 2:
             kb.append(row)
             row = []
@@ -380,12 +408,12 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
     prev_p = page - 1 if page > 1 else total
     next_p = page + 1 if page < total else 1
     kb.append([
-        _btn("قبلی", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
+        _btn("◀", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
         _btn(f"{page}/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
-        _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
+        _btn("▶", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
     ])
-    kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
-    text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه {page} از {total}"
+    kb.append([_btn("بازگشت به هاب", up._cb(owner, "sm", "", "", ctx), "r")])
+    text = _frame("لیست کامل", f"صفحه {page} از {total}\n● روشن   ○ خاموش   ▸ اجرا")
     return text, kb
 
 
@@ -400,13 +428,24 @@ def build_page(owner, uid, ctx, key):
 
     icon, name = PAGES[key]
     feats = [fid for fid, f in FEATURES.items() if f["page"] == key]
+    on, n = _zone_on_count(uid, ctx, key)
 
-    lines = [f"• **{FEATURES[fid]['label']}**: {FEATURES[fid]['short']}" for fid in feats]
-    text = BANNER_TEXT + f"{icon} **{name}**\n\n" + "\n".join(lines) + "\n\n👇 برای توضیح و تنظیم، قابلیت را انتخاب کن:"
+    lines = []
+    for fid in feats:
+        f = FEATURES[fid]
+        mark = _feat_mark(uid, ctx, fid, f).strip()
+        lines.append(f"{mark}  **{f['label']}**  ·  {f['short']}")
+    head = f"{icon} {name}"
+    if n:
+        head += f"   {on} روشن از {n}"
+    text = _frame(head, "\n".join(lines) if lines else "این زون خالی است.")
 
     kb, row = [], []
     for fid in feats:
-        row.append(_btn(FEATURES[fid]["label"], up._cb(owner, "desc", fid, key, ctx), "g"))
+        f = FEATURES[fid]
+        label = (_feat_mark(uid, ctx, fid, f) + f["label"])[:28]
+        color = "g" if (f.get("kind") == "toggle" and _is_on(uid, ctx, fid)) else "b"
+        row.append(_btn(label, up._cb(owner, "desc", fid, key, ctx), color))
         if len(row) == 2:
             kb.append(row)
             row = []
@@ -415,38 +454,44 @@ def build_page(owner, uid, ctx, key):
 
     tabs = []
     for k, (ic, _) in PAGES.items():
-        n = list(PAGES).index(k) + 1
-        tabs.append(_btn(f"「{n}」" if k == key else str(n), up._cb(owner, "cg", k, "", ctx), "b"))
+        tabs.append(_btn(ic if k != key else f"[{ic}]", up._cb(owner, "cg", k, "", ctx), "g" if k == key else "b"))
     kb.append(tabs)
-    kb.append([_btn("🔙 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "r"),
-               _btn("❌ بستن", up._cb(owner, "cl", "", "", ctx), "r")])
+    kb.append([
+        _btn("هاب", up._cb(owner, "sm", "", "", ctx), "b"),
+        _btn("بستن", up._cb(owner, "cl", "", "", ctx), "r"),
+    ])
     return text, kb
 
 
 def build_feature_page(owner, uid, ctx, feat_id, page):
     f = FEATURES.get(feat_id)
     if f is None:
-        return BANNER_TEXT + "⚠️ قابلیت پیدا نشد.", [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        return _frame("خطا", "قابلیت پیدا نشد."), [[_btn("هاب", up._cb(owner, "sm", "", "", ctx), "r")]]
 
     back_page = f["page"]
     kb = []
-    status = ""
+    extra = ""
 
     if f["kind"] == "run":
-        kb.append([_btn("🚀 اجرا کن", up._cb(owner, "tog", feat_id, back_page, ctx), "b")])
+        kb.append([_btn("اجرا", up._cb(owner, "tog", feat_id, back_page, ctx), "g")])
     elif f["kind"] == "toggle":
         on = _is_on(uid, ctx, feat_id)
-        kb.append([_btn("❌ خاموش کن" if on else "✅ روشن کن",
+        kb.append([_btn("خاموش" if on else "روشن",
                         up._cb(owner, "tog", feat_id, back_page, ctx), "r" if on else "g")])
-        status = f"\n\nوضعیت: {'✅ روشن' if on else '❌ خاموش'}"
+        extra = "\n\nوضعیت  " + ("● روشن" if on else "○ خاموش")
         if f.get("chat") and not ctx:
-            status += "\n⚠️ این قابلیت برای هر چت جداست؛ پنل را از داخل همان چت باز کن."
+            extra += "\nاین قابلیت برای هر چت جداست. پنل را از داخل همان چت باز کن."
 
     for label, cmd, a, b in f.get("nav", []):
         kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
 
-    kb.append([_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")])
-    return BANNER_TEXT + f["desc"] + status, kb
+    zone = PAGES.get(back_page, ("", "زون"))[1]
+    kb.append([
+        _btn(f"زون {zone}", up._cb(owner, "cg", back_page, "", ctx), "b"),
+        _btn("هاب", up._cb(owner, "sm", "", "", ctx), "r"),
+    ])
+    body = f["desc"] + extra
+    return _frame(f["label"], body), kb
 
 
 def build_account_page(owner, uid, ctx=0):
@@ -462,20 +507,27 @@ def build_account_page(owner, uid, ctx=0):
             sub_str = "دائمی"
         elif exp > time.time():
             rem = exp - time.time()
-            sub_str = f"{int(rem // 86400)} روز و {int((rem % 86400) // 3600)} ساعت"
+            sub_str = f"{int(rem // 86400)} روز · {int((rem % 86400) // 3600)} ساعت"
         else:
-            sub_str = "منقضی شده"
+            sub_str = "منقضی"
     except Exception:
         sub_str = "نامشخص"
 
     kb = [
-        [_btn(name_, up._cb(owner, "noop", "", "", ctx), "g"), _btn("اسم", up._cb(owner, "noop", "", "", ctx), "b")],
-        [_btn(str(owner), up._cb(owner, "noop", "", "", ctx), "g"), _btn("آیدی عددی", up._cb(owner, "noop", "", "", ctx), "b")],
-        [_btn(uname, up._cb(owner, "noop", "", "", ctx), "g"), _btn("یوزرنیم", up._cb(owner, "noop", "", "", ctx), "b")],
-        [_btn(sub_str, up._cb(owner, "noop", "", "", ctx), "g"), _btn("انقضا", up._cb(owner, "noop", "", "", ctx), "b")],
-        [_btn("🔙 بازگشت", up._cb(owner, "mn", "", "", ctx), "r")],
+        [_btn(name_[:24], up._cb(owner, "noop", "", "", ctx), "g")],
+        [_btn(uname[:24], up._cb(owner, "noop", "", "", ctx), "b"),
+         _btn(str(owner)[:18], up._cb(owner, "noop", "", "", ctx), "b")],
+        [_btn(sub_str[:28], up._cb(owner, "noop", "", "", ctx), "b")],
+        [_btn("هاب", up._cb(owner, "sm", "", "", ctx), "g"),
+         _btn("خانه", up._cb(owner, "mn", "", "", ctx), "r")],
     ]
-    return BANNER_TEXT + "👤 **حساب کاربری شما**\n\n👇 اطلاعات حساب:", kb
+    body = (
+        f"نام  {name_}\n"
+        f"یوزر  {uname}\n"
+        f"آیدی  `{owner}`\n"
+        f"اشتراک  {sub_str}"
+    )
+    return _frame("حساب", body), kb
 
 
 async def prefetch(client, uid, owner=None):
@@ -1231,7 +1283,7 @@ async def make_result(ev, text, kb, media=None):
                         note_upload_flood(int(m.group(1)) if m else 300)
             except Exception:
                 pass
-    return ev.builder.article(title="پنل مدیریت", description="", text=text, buttons=kb, link_preview=False)
+    return ev.builder.article(title="NEXUS", description="هاب کنترل سلف", text=text, buttons=kb, link_preview=False)
 
 
 def apply():
