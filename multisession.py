@@ -209,54 +209,85 @@ def get_bot_data_lock() -> asyncio.Lock:
     return _bot_data_lock
 
 
-def load_bot_data() -> dict:
-    ensure_environment_directories()
-    default_schema = {
+def _bot_data_default() -> dict:
+    return {
         "users": {},
         "whitelist": [],
         "pending_payments": {},
     }
+
+
+def _normalize_bot_data(stored_data: dict, source: str = "bot_data") -> dict:
+    default_schema = _bot_data_default()
+    if not isinstance(stored_data, dict):
+        raise RuntimeError(f"ساختار {source} معتبر نیست؛ انتظار یک شیء JSON وجود داشت.")
+    expected_types = {
+        "users": dict,
+        "whitelist": list,
+        "pending_payments": dict,
+    }
+    for key, default_value in default_schema.items():
+        if key not in stored_data:
+            stored_data[key] = default_value
+        elif not isinstance(stored_data[key], expected_types[key]):
+            raise RuntimeError(
+                f"ساختار بخش '{key}' در {source} معتبر نیست؛ "
+                "برای جلوگیری از آسیب به اطلاعات، داده تغییر داده نشد."
+            )
+    return stored_data
+
+
+def load_bot_data() -> dict:
+    ensure_environment_directories()
+    default_schema = _bot_data_default()
+
+    # اولویت: PostgreSQL اگر DATABASE_URL باشد
+    try:
+        from cluster_db import get_db, using_postgres
+        if using_postgres():
+            rec = get_db().get("bot_data", "main", None)
+            if isinstance(rec, dict):
+                return _normalize_bot_data(rec, "postgres:bot_data")
+            # مهاجرت یک‌باره از فایل محلی اگر وجود داشته باشد
+            if BOT_DATA_FILE.exists():
+                try:
+                    with open(BOT_DATA_FILE, "r", encoding="utf-8") as file_stream:
+                        stored_data = json.load(file_stream)
+                    stored_data = _normalize_bot_data(stored_data, str(BOT_DATA_FILE))
+                    get_db().put("bot_data", "main", stored_data)
+                    print("[+] bot_data از فایل به PostgreSQL منتقل شد.")
+                    return stored_data
+                except Exception as mig_err:
+                    print(f"[!] مهاجرت bot_data به PG ناموفق: {mig_err}")
+            return dict(default_schema)
+    except Exception as pg_err:
+        # اگر PG در دسترس نبود، به فایل برگرد
+        if "DATABASE_URL" in os.environ or "POSTGRES_URL" in os.environ:
+            print(f"[!] خواندن bot_data از PostgreSQL: {pg_err}")
+
     if BOT_DATA_FILE.exists():
         try:
             with open(BOT_DATA_FILE, "r", encoding="utf-8") as file_stream:
                 stored_data = json.load(file_stream)
         except (OSError, UnicodeError, json.JSONDecodeError) as read_err:
-            # Never silently replace a damaged user database with an empty schema:
-            # a later save could otherwise permanently erase subscriptions and accounts.
             raise RuntimeError(
                 f"فایل {BOT_DATA_FILE} قابل خواندن نیست؛ فایل اصلی حفظ شده و برای جلوگیری "
                 "از پاک‌شدن اطلاعات، اجرای عملیات متوقف شد. ابتدا فایل را از بکاپ بازیابی کنید."
             ) from read_err
-
-        if not isinstance(stored_data, dict):
-            raise RuntimeError(
-                f"ساختار فایل {BOT_DATA_FILE} معتبر نیست؛ انتظار یک شیء JSON وجود داشت. "
-                "فایل اصلی دست‌نخورده باقی مانده است."
-            )
-
-        expected_types = {
-            "users": dict,
-            "whitelist": list,
-            "pending_payments": dict,
-        }
-        for key, default_value in default_schema.items():
-            if key not in stored_data:
-                stored_data[key] = default_value
-            elif not isinstance(stored_data[key], expected_types[key]):
-                raise RuntimeError(
-                    f"ساختار بخش '{key}' در {BOT_DATA_FILE} معتبر نیست؛ "
-                    "برای جلوگیری از آسیب به اطلاعات، فایل تغییر داده نشد."
-                )
-
-        # داده‌های قدیمی سیستم الماس (diamond_requests و users[...]["diamonds"]) دست‌نخورده
-        # می‌مانند: هیچ کدی آن‌ها را نمی‌خواند، حذف نمی‌شوند و بکاپ جدیدی هم ساخته نمی‌شود.
-        return stored_data
+        return _normalize_bot_data(stored_data, str(BOT_DATA_FILE))
     return default_schema
 
 
 def save_bot_data(data_payload: dict) -> None:
     if not isinstance(data_payload, dict):
         raise TypeError("bot_data باید یک شیء از نوع dict باشد.")
+    try:
+        from cluster_db import get_db, using_postgres
+        if using_postgres():
+            get_db().put("bot_data", "main", data_payload)
+            return
+    except Exception as pg_err:
+        print(f"[!] ذخیره bot_data در PostgreSQL ناموفق، فایل محلی: {pg_err}")
     _atomic_write_json(BOT_DATA_FILE, data_payload)
 
 

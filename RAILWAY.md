@@ -39,11 +39,12 @@ DATA_DIR=/app/persistent/data
 2. Volume → `/app/settings`  
 3. Volume → `/app/data`
 
-## ۳) Variables (محیط)
+## ۴) Variables (محیط)
 در تب **Variables** این‌ها را بگذار:
 
 | متغیر | توضیح |
 |--------|--------|
+| `DATABASE_URL` | از PostgreSQL Railway (معمولاً با Reference خودکار می‌آید) |
 | `BOT_TOKEN` | توکن ربات از @BotFather |
 | `ADMIN_ID` | آیدی عددی تلگرام ادمین |
 | `API_ID` | از my.telegram.org |
