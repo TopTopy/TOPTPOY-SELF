@@ -15,7 +15,7 @@ from pathlib import Path
 
 ASSETS = {
     # چند منبع جایگزین برای welcome تا احتمال موفقیت بالاتر برود
-    "welcome": "https://media.giphy.com/media/l0MYC0LajbaPoEADu/giphy.gif",
+    "welcome": "https://media1.tenor.com/m/Z2-F9Bdaa9QAAAAd/anime-girl.gif",
     "welcome2": "https://media1.tenor.com/m/Z2-F9Bdaa9QAAAAd/anime-girl.gif",
     "clock": "https://media1.tenor.com/m/fb55DRMMKR8AAAAd/anime-clock.gif",
     "automation": "https://media1.tenor.com/m/iMUKJ0TEeOkAAAAd/anime-keyboard.gif",
