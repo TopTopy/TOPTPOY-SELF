@@ -472,7 +472,51 @@ def create_app():
         uid = request.args.get("uid", type=int)
         return jsonify({"ok": True, "events": get_events(uid, limit=80)})
 
+
+    @app.route("/api/admin/force_join", methods=["GET", "POST"])
+    def api_admin_force_join():
+        if not _require_admin():
+            return jsonify({"ok": False, "error": "auth"}), 401
+        from multisession import load_bot_config, save_bot_config
+        cfg = load_bot_config()
+        fj = cfg.get("force_join") if isinstance(cfg.get("force_join"), dict) else {
+            "enabled": False, "channels": [], "text": "برای استفاده عضو کانال شوید."
+        }
+        if request.method == "GET":
+            return jsonify({
+                "ok": True,
+                "force_join": fj,
+                "channel_url": cfg.get("channel_url") or "",
+                "anime_gif_enabled": bool(cfg.get("anime_gif_enabled", True)),
+            })
+        data = request.get_json(silent=True) or {}
+        if "enabled" in data:
+            fj["enabled"] = bool(data["enabled"])
+        if "text" in data:
+            fj["text"] = str(data["text"])[:500]
+        if "channels" in data and isinstance(data["channels"], list):
+            fj["channels"] = [str(c).strip() for c in data["channels"] if str(c).strip()]
+        if "add_channel" in data and str(data["add_channel"]).strip():
+            ch = str(data["add_channel"]).strip()
+            chans = list(fj.get("channels") or [])
+            if ch not in chans:
+                chans.append(ch)
+            fj["channels"] = chans
+            fj["enabled"] = True
+        if "remove_channel" in data and str(data["remove_channel"]).strip():
+            ch = str(data["remove_channel"]).strip()
+            fj["channels"] = [c for c in (fj.get("channels") or []) if c != ch]
+        if "channel_url" in data:
+            cfg["channel_url"] = str(data["channel_url"]).strip()
+        if "anime_gif_enabled" in data:
+            cfg["anime_gif_enabled"] = bool(data["anime_gif_enabled"])
+        cfg["force_join"] = fj
+        save_bot_config(cfg)
+        _log(None, "admin", f"force_join updated enabled={fj.get('enabled')}")
+        return jsonify({"ok": True, "force_join": fj, "channel_url": cfg.get("channel_url") or ""})
+
     @app.route("/api/health")
+
     def health():
         return jsonify({"ok": True, "version": VERSION, "uptime": int(time.time() - STARTED)})
 

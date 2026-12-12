@@ -477,61 +477,161 @@ def _get_live_client(owner_id: int):
     return None
 
 
-def get_main_menu_buttons(user_id: int, bot_config: dict, bot_data: dict):
-    buttons = []
-    
+def _expire_label(user_id: int, bot_config: dict, bot_data: dict) -> str:
+    """متن دکمهٔ بزرگ انقضا/وضعیت اشتراک."""
     uid_str = str(user_id)
-    # وضعیت آنلاین باید از اتصال واقعی کلاینت بیاید؛ مقدار active فقط سابقه‌ی
-    # ذخیره‌شده است و ممکن است پس از خاموشی/حذف فایل سشن قدیمی مانده باشد.
+    u_info = bot_data.get("users", {}).get(uid_str, {})
+    sub_exp = u_info.get("subscription_expire", 0)
+    if is_admin(user_id, bot_config):
+        return "👑 دسترسی نامحدود (ادمین)"
+    if sub_exp == -1:
+        return "♾️ اشتراک دائم"
+    if isinstance(sub_exp, (int, float)) and sub_exp > time.time():
+        rem = sub_exp - time.time()
+        d = int(rem // 86400)
+        h = int((rem % 86400) // 3600)
+        if d > 0:
+            return f"🟢 انقضا: {d} روز و {h} ساعت"
+        return f"🟢 انقضا: {h} ساعت"
+    return "🔴 اشتراک منقضی / غیرفعال"
+
+
+def _force_join_cfg(bot_config: dict) -> dict:
+    fj = bot_config.get("force_join") or {}
+    if not isinstance(fj, dict):
+        fj = {}
+    channels = fj.get("channels") or []
+    if isinstance(channels, str):
+        channels = [channels]
+    channels = [str(c).strip() for c in channels if str(c).strip()]
+    return {
+        "enabled": bool(fj.get("enabled")) and bool(channels),
+        "channels": channels,
+        "text": fj.get("text") or "برای استفاده از ربات باید در کانال‌های زیر عضو شوید.",
+    }
+
+
+def _channel_url(ch: str) -> str:
+    ch = str(ch).strip()
+    if ch.startswith("http"):
+        return ch
+    if ch.startswith("@"):
+        return f"https://t.me/{ch[1:]}"
+    if ch.lstrip("-").isdigit():
+        # invite-less private channel id — URL ممکن نیست؛ فقط نمایش
+        return f"https://t.me/c/{ch.replace('-100', '')}"
+    return f"https://t.me/{ch.lstrip('@')}"
+
+
+async def user_joined_required(bot, user_id: int, bot_config: dict) -> tuple:
+    """(ok, missing_list) — اگر عضویت اجباری روشن باشد."""
+    fj = _force_join_cfg(bot_config)
+    if not fj["enabled"]:
+        return True, []
+    if is_admin(user_id, bot_config):
+        return True, []
+    missing = []
+    for ch in fj["channels"]:
+        try:
+            entity = await bot.get_entity(ch)
+            perms = await bot.get_permissions(entity, user_id)
+            if not perms or not getattr(perms, "is_member", True):
+                # Telethon: if not participant, get_permissions may still work for bots that are admin
+                missing.append(ch)
+        except Exception:
+            # اگر نتوانست چک کند، فرض کن عضو نیست
+            try:
+                from telethon.tl.functions.channels import GetParticipantRequest
+                entity = await bot.get_entity(ch)
+                await bot(GetParticipantRequest(entity, user_id))
+            except Exception:
+                missing.append(ch)
+    return (len(missing) == 0), missing
+
+
+def get_main_menu_buttons(user_id: int, bot_config: dict, bot_data: dict):
+    """منوی ورودی مطابق طرح:
+    ردیف۱: سلف چیست | راهنما
+    ردیف۲: دکمه بزرگ انقضا
+    ردیف۳: احراز هویت | خرید اشتراک
+    ردیف۴: کانال ما
+    + ردیف‌های کمکی (پنل سلف / ادمین / وب)
+    """
+    buttons = []
+    uid_str = str(user_id)
     running = _get_live_client(user_id) is not None
-    
-    if running:
-        buttons.append([Button.inline("🛑 خروج / توقف سشن", b"btn_logout")])
+
+    # ردیف ۱
+    buttons.append([
+        Button.inline("❓ سلف چیست", b"btn_what_is_self"),
+        Button.inline("📖 راهنما", b"btn_help"),
+    ])
+
+    # ردیف ۲ — انقضا (دکمهٔ تمام‌عرض)
+    buttons.append([Button.inline(_expire_label(user_id, bot_config, bot_data), b"btn_status")])
+
+    # ردیف ۳
+    auth_label = "🛑 خروج از سشن" if running else "🔐 احراز هویت"
+    auth_data = b"btn_logout" if running else b"btn_login"
+    buttons.append([
+        Button.inline(auth_label, auth_data),
+        Button.inline("💳 خرید اشتراک", b"btn_buy_sub"),
+    ])
+
+    # ردیف ۴ — کانال ما
+    fj = _force_join_cfg(bot_config)
+    channel_link = (bot_config.get("channel_url") or os.getenv("CHANNEL_URL") or "").strip()
+    if not channel_link and fj["channels"]:
+        channel_link = _channel_url(fj["channels"][0])
+    if channel_link:
+        buttons.append([Button.url("📢 کانال ما", channel_link)])
     else:
-        buttons.append([Button.inline("🔐 ورود / شروع حساب", b"btn_login")])
+        buttons.append([Button.inline("📢 کانال ما", b"btn_our_channel")])
 
-    buttons.append([Button.inline("📊 وضعیت اشتراک", b"btn_status"), Button.inline("🔍 استعلام آیدی (Info)", b"btn_info_query")])
-
-    mode = bot_config.get("mode", "private")
-    public_type = bot_config.get("public_type", "free")
-    trial_cfg = bot_config.get("trial", {})
-    
-    if mode == "public" and public_type == "paid":
-        buttons.append([Button.inline("💳 خرید اشتراک", b"btn_buy_sub")])
-        if trial_cfg.get("enabled", False):
-            u_info = bot_data.get("users", {}).get(uid_str, {})
-            if not u_info.get("trial_used", False):
-                buttons.append([Button.inline("🎁 تست رایگان", b"btn_trial")])
-
+    # کمکی
+    if running:
+        buttons.append([Button.inline("🎛 پنل مدیریت سلف‌بات", b"btn_selfbot_panel")])
+    if os.getenv("PANEL_URL") or os.getenv("PANEL_PORT") or os.getenv("ENABLE_WEBPANEL") == "1":
+        buttons.append([Button.inline("🌐 وب‌پنل من", b"btn_webpanel")])
     if is_admin(user_id, bot_config):
         buttons.append([Button.inline("⚙️ پنل مدیریت ادمین", b"btn_admin_panel")])
 
-    if _get_live_client(user_id):
-        buttons.append([Button.inline("🎛 پنل مدیریت سلف‌بات", b"btn_selfbot_panel")])
-
-    # وب‌پنل (اگر PANEL_URL یا PANEL_PORT تنظیم شده باشد)
-    if os.getenv("PANEL_URL") or os.getenv("PANEL_PORT"):
-        buttons.append([Button.inline("🌐 وب‌پنل من", b"btn_webpanel")])
-
     return buttons
+
+
+def force_join_keyboard(bot_config: dict, missing=None):
+    fj = _force_join_cfg(bot_config)
+    rows = []
+    targets = missing if missing is not None else fj["channels"]
+    for ch in targets:
+        rows.append([Button.url(f"عضویت در {ch}", _channel_url(ch))])
+    rows.append([Button.inline("✅ عضو شدم — بررسی مجدد", b"btn_check_join")])
+    return rows
+
 
 def get_admin_panel_buttons(bot_config: dict):
     mode = bot_config.get("mode", "private")
     pub_type = bot_config.get("public_type", "free")
     trial_on = bot_config.get("trial", {}).get("enabled", False)
-    
+    fj = _force_join_cfg(bot_config)
+
     mode_str = "🔒 خصوصی (Private)" if mode == "private" else "🌐 عمومی (Public)"
     pub_str = "🆓 رایگان" if pub_type == "free" else "💰 اشتراکی"
     trial_str = "🟢 روشن" if trial_on else "🔴 خاموش"
+    fj_str = "🟢 روشن" if fj["enabled"] else "🔴 خاموش"
+    gif_on = bool(bot_config.get("anime_gif_enabled", False)) or os.getenv("ENABLE_ANIME_GIF", "0") == "1"
 
     return [
         [Button.inline(f"حالت ربات: {mode_str}", b"toggle_mode")],
         [Button.inline(f"نوع حالت عمومی: {pub_str}", b"toggle_pub_type")],
         [Button.inline(f"تست رایگان: {trial_str}", b"toggle_trial")],
+        [Button.inline(f"📣 عضویت اجباری: {fj_str}", b"toggle_force_join")],
+        [Button.inline("➕ افزودن کانال اجباری", b"fj_add_channel"), Button.inline("📋 لیست کانال‌ها", b"fj_list_channels")],
+        [Button.inline("🗑 حذف کانال اجباری", b"fj_del_channel"), Button.inline("✏️ لینک کانال ما", b"set_channel_url")],
         [Button.inline("✏️ تغییر قیمت اشتراک", b"set_price"), Button.inline("✏️ تغییر مدت اشتراک (روز)", b"set_days")],
         [Button.inline("✏️ تغییر مدت تست (ساعت)", b"set_trial_hrs"), Button.inline("💳 تغییر شماره کارت", b"set_card")],
         [Button.inline("📊 آمار و گزارش زنده", b"admin_stats"), Button.inline("📢 پیام همگانی", b"admin_broadcast")],
-        [Button.inline(f"🎞 GIF پنل و ربات: {'روشن' if bot_config.get('anime_gif_enabled', False) else 'خاموش'}", b"toggle_anime_gif")],
+        [Button.inline(f"🎞 GIF پنل و ربات: {'روشن' if gif_on else 'خاموش'}", b"toggle_anime_gif")],
         [Button.inline("👥 لیست کاربران و سشن‌ها", b"admin_list_users"), Button.inline("📋 لیست وایت‌لیست", b"admin_list_wl")],
         [Button.inline("➕ افزودن به وایت‌لیست", b"admin_add_wl"), Button.inline("➖ حذف از وایت‌لیست", b"admin_rem_wl")],
         [Button.inline("➕ اعطای اشتراک", b"admin_add_sub"), Button.inline("🛑 توقف سشن کاربر", b"admin_stop_user")],
@@ -733,7 +833,6 @@ async def start_bot_manager(main_config: dict):
         user_id = ev.sender_id
         bot_cfg = load_bot_config()
 
-        # update user metadata safely under lock
         uid_str = str(user_id)
         sender = await ev.get_sender()
         async with get_bot_data_lock():
@@ -749,9 +848,19 @@ async def start_bot_manager(main_config: dict):
                 bot_dt["users"][uid_str]["username"] = getattr(sender, 'username', '') or ''
             save_bot_data(bot_dt)
 
+        # عضویت اجباری
+        ok_join, missing = await user_joined_required(bot, user_id, bot_cfg)
+        if not ok_join:
+            fj = _force_join_cfg(bot_cfg)
+            text = f"🔒 **عضویت اجباری**\n\n{fj['text']}\n\nپس از عضویت روی «عضو شدم» بزن."
+            await send_fresh_user_message(bot, user_id, text, buttons=force_join_keyboard(bot_cfg, missing))
+            return
+
+        name = getattr(sender, "first_name", "") if sender else ""
         welcome_text = (
-            f"👋 **سلام {sender.first_name if sender else ''}! به ربات مدیریت SelfSazNuLlBoT-Self خوش آمدید.**\n\n"
-            f"از طریق این ربات می‌توانید حساب خودکار تلگرام (Selfbot) خود را فعال، مدیریت یا تمدید کنید."
+            f"👋 **سلام {name}!**\n\n"
+            f"به ربات مدیریت سلف‌بات خوش آمدید.\n"
+            f"از منوی زیر می‌توانید احراز هویت کنید، اشتراک بخرید و وضعیت را ببینید."
         )
         buttons = get_main_menu_buttons(user_id, bot_cfg, bot_dt)
         media = await media_for_send("welcome")
@@ -763,7 +872,7 @@ async def start_bot_manager(main_config: dict):
                 remember_telegram_media("welcome", sent)
                 return
             except Exception as exc:
-                print(f"[ANIME-MEDIA] /start media fallback: {type(exc).__name__}")
+                print(f"[ANIME-MEDIA] /start media fallback: {type(exc).__name__}: {exc}")
         await send_fresh_user_message(bot, user_id, welcome_text, buttons=buttons)
 
     @bot.on(events.CallbackQuery)
@@ -776,8 +885,91 @@ async def start_bot_manager(main_config: dict):
         bot_dt = load_bot_data()
 
         if data == "btn_main_menu":
+            ok_join, missing = await user_joined_required(bot, user_id, bot_cfg)
+            if not ok_join:
+                fj = _force_join_cfg(bot_cfg)
+                await replace_callback_message(
+                    ev, bot,
+                    f"🔒 **عضویت اجباری**\n\n{fj['text']}",
+                    buttons=force_join_keyboard(bot_cfg, missing),
+                )
+                return
             buttons = get_main_menu_buttons(user_id, bot_cfg, bot_dt)
-            await replace_callback_message(ev, bot, "📌 **منوی اصلی:**", buttons=buttons)
+            media = await media_for_send("welcome")
+            if media is not None:
+                try:
+                    sent = await replace_callback_message(
+                        ev, bot, "📌 **منوی اصلی**", buttons=buttons, file=media
+                    )
+                    if sent is not None:
+                        remember_telegram_media("welcome", sent)
+                    return
+                except Exception:
+                    pass
+            await replace_callback_message(ev, bot, "📌 **منوی اصلی**", buttons=buttons)
+            return
+
+        elif data == "btn_what_is_self":
+            text = (
+                "❓ **سلف‌بات چیست؟**\n\n"
+                "سلف‌بات یک حساب کاربری تلگرام است که روی سرور اجرا می‌شود و "
+                "می‌تواند به جای شما کارهای تکراری را انجام دهد؛ مثل پاسخ خودکار، "
+                "نگهبان چت، بازی‌های گروهی، دانلودر و ده‌ها قابلیت دیگر.\n\n"
+                "با **احراز هویت** شماره خود را وصل می‌کنید و سلف روی همان حساب فعال می‌شود."
+            )
+            await replace_callback_message(
+                ev, bot, text,
+                buttons=[[Button.inline("🔙 منوی اصلی", b"btn_main_menu")]],
+            )
+            return
+
+        elif data == "btn_help":
+            help_text = (
+                "📖 **راهنما**\n\n"
+                "1️⃣ **احراز هویت** → ورود با شماره و کد تلگرام\n"
+                "2️⃣ بعد از ورود، در هر چتی `.پنل` بفرستید\n"
+                "3️⃣ **خرید اشتراک** برای فعال‌سازی دسترسی\n"
+                "4️⃣ `/cancel` برای لغو عملیات جاری\n\n"
+                "دستورات نمونه سلف: `.وضعیت` · `.منشی` · `.قفل` · `.میو`"
+            )
+            await replace_callback_message(
+                ev, bot, help_text,
+                buttons=[[Button.inline("🔙 منوی اصلی", b"btn_main_menu")]],
+            )
+            return
+
+        elif data == "btn_our_channel":
+            fj = _force_join_cfg(bot_cfg)
+            link = (bot_cfg.get("channel_url") or os.getenv("CHANNEL_URL") or "").strip()
+            if link:
+                await replace_callback_message(
+                    ev, bot, f"📢 کانال ما:\n{link}",
+                    buttons=[[Button.url("ورود به کانال", link), Button.inline("🔙 منو", b"btn_main_menu")]],
+                )
+            elif fj["channels"]:
+                await replace_callback_message(
+                    ev, bot, "📢 کانال‌های ما:",
+                    buttons=force_join_keyboard(bot_cfg) + [[Button.inline("🔙 منو", b"btn_main_menu")]],
+                )
+            else:
+                await replace_callback_message(
+                    ev, bot, "هنوز لینک کانال تنظیم نشده. ادمین از پنل تنظیم کند.",
+                    buttons=[[Button.inline("🔙 منو", b"btn_main_menu")]],
+                )
+            return
+
+        elif data == "btn_check_join":
+            ok_join, missing = await user_joined_required(bot, user_id, bot_cfg)
+            if ok_join:
+                buttons = get_main_menu_buttons(user_id, bot_cfg, bot_dt)
+                await replace_callback_message(ev, bot, "✅ عضویت تایید شد.\n📌 **منوی اصلی**", buttons=buttons)
+            else:
+                fj = _force_join_cfg(bot_cfg)
+                await replace_callback_message(
+                    ev, bot,
+                    f"❌ هنوز عضو نیستید.\n{fj['text']}",
+                    buttons=force_join_keyboard(bot_cfg, missing),
+                )
             return
 
         elif data == "btn_webpanel":
@@ -1199,7 +1391,34 @@ async def start_bot_manager(main_config: dict):
             await replace_callback_message(ev, bot, "⚙️ **پنل مدیریت ادمین:**", buttons=get_admin_panel_buttons(bot_cfg))
             return
 
-        elif data in ["set_price", "set_days", "set_trial_hrs", "set_card", "admin_add_wl", "admin_rem_wl", "admin_add_sub", "admin_stop_user"]:
+        elif data == "toggle_force_join":
+            if not is_admin(user_id, bot_cfg):
+                return
+            fj = bot_cfg.setdefault("force_join", {"enabled": False, "channels": [], "text": "برای استفاده عضو کانال شوید."})
+            fj["enabled"] = not bool(fj.get("enabled"))
+            bot_cfg["force_join"] = fj
+            save_bot_config(bot_cfg)
+            await ev.answer("عضویت اجباری " + ("روشن" if fj["enabled"] else "خاموش"))
+            await replace_callback_message(ev, bot, "⚙️ **پنل مدیریت ادمین:**", buttons=get_admin_panel_buttons(bot_cfg))
+            return
+
+        elif data == "fj_list_channels":
+            if not is_admin(user_id, bot_cfg):
+                return
+            fj = _force_join_cfg(bot_cfg)
+            body = "📋 **کانال‌های عضویت اجباری:**\n"
+            if not fj["channels"]:
+                body += "خالی است."
+            else:
+                body += "\n".join(f"• `{c}`" for c in fj["channels"])
+            body += f"\n\nوضعیت: {'🟢 روشن' if fj['enabled'] else '🔴 خاموش'}"
+            await replace_callback_message(
+                ev, bot, body,
+                buttons=[[Button.inline("🔙 پنل ادمین", b"btn_admin_panel")]],
+            )
+            return
+
+        elif data in ["set_price", "set_days", "set_trial_hrs", "set_card", "admin_add_wl", "admin_rem_wl", "admin_add_sub", "admin_stop_user", "fj_add_channel", "fj_del_channel", "set_channel_url"]:
             if not is_admin(user_id, bot_cfg): return
             user_admin_states[user_id] = data
             prompts = {
@@ -1207,6 +1426,9 @@ async def start_bot_manager(main_config: dict):
                 "set_days": "⏱️ مدت زمان جدید اشتراک را به روز وارد کنید (مثال: `30`):",
                 "set_trial_hrs": "⏳ مدت زمان جدید تست رایگان را به ساعت وارد کنید (مثال: `24`):",
                 "set_card": "💳 شماره کارت جدید را وارد کنید:",
+                "fj_add_channel": "📣 یوزرنیم یا آیدی کانال را بفرست (مثال: `@mychannel` یا `-100123...`):\nربات باید ادمین کانال باشد.",
+                "fj_del_channel": "🗑 یوزرنیم/آیدی کانالی که حذف شود را بفرست:",
+                "set_channel_url": "🔗 لینک عمومی «کانال ما» را بفرست (مثال: `https://t.me/mychannel`):",
                 "admin_add_wl": "➕ آیدی عددی (User ID) کاربر را جهت افزودن به وایت‌لیست وارد کنید:",
                 "admin_rem_wl": "➖ آیدی عددی کاربر را جهت حذف از وایت‌لیست وارد کنید:",
                 "admin_add_sub": "➕ آیدی کاربر و تعداد روز را با فاصله وارد کنید (مثال: `123456789 30`):",
@@ -1342,6 +1564,31 @@ async def start_bot_manager(main_config: dict):
                 bot_cfg["card_number"] = text
                 save_bot_config(bot_cfg)
                 await send_fresh_user_message(bot, user_id, "✅ شماره کارت جدید با موفقیت ثبت شد.")
+            elif action == "fj_add_channel":
+                ch = text.strip()
+                fj = bot_cfg.setdefault("force_join", {"enabled": True, "channels": [], "text": "برای استفاده عضو کانال شوید."})
+                chans = list(fj.get("channels") or [])
+                if ch not in chans:
+                    chans.append(ch)
+                fj["channels"] = chans
+                fj["enabled"] = True
+                bot_cfg["force_join"] = fj
+                save_bot_config(bot_cfg)
+                await send_fresh_user_message(bot, user_id, f"✅ کانال `{ch}` اضافه و عضویت اجباری روشن شد.")
+            elif action == "fj_del_channel":
+                ch = text.strip()
+                fj = bot_cfg.setdefault("force_join", {"enabled": False, "channels": [], "text": "برای استفاده عضو کانال شوید."})
+                chans = [c for c in (fj.get("channels") or []) if c != ch]
+                fj["channels"] = chans
+                if not chans:
+                    fj["enabled"] = False
+                bot_cfg["force_join"] = fj
+                save_bot_config(bot_cfg)
+                await send_fresh_user_message(bot, user_id, f"✅ `{ch}` از لیست حذف شد.")
+            elif action == "set_channel_url":
+                bot_cfg["channel_url"] = text.strip()
+                save_bot_config(bot_cfg)
+                await send_fresh_user_message(bot, user_id, f"✅ لینک کانال ما ذخیره شد:\n{text.strip()}")
             elif action == "admin_add_wl":
                 try:
                     target_uid = int(text)

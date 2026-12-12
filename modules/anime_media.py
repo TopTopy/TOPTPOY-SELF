@@ -14,12 +14,17 @@ import urllib.request
 from pathlib import Path
 
 ASSETS = {
-    "welcome": "https://media1.tenor.com/m/Z2-F9Bdaa9QAAAAd/anime-girl.gif",
+    # چند منبع جایگزین برای welcome تا احتمال موفقیت بالاتر برود
+    "welcome": "https://media.giphy.com/media/l0MYC0LajbaPoEADu/giphy.gif",
+    "welcome2": "https://media1.tenor.com/m/Z2-F9Bdaa9QAAAAd/anime-girl.gif",
     "clock": "https://media1.tenor.com/m/fb55DRMMKR8AAAAd/anime-clock.gif",
     "automation": "https://media1.tenor.com/m/iMUKJ0TEeOkAAAAd/anime-keyboard.gif",
     "meow": "https://media1.tenor.com/m/1Po5rIThXfQAAAAd/anime-cat-girl.gif",
     "fish": "https://media1.tenor.com/m/rYmFBq4wRekAAAAd/tsuritama-anime.gif",
     "fridge": "https://media1.tenor.com/m/cLKi5LT51twAAAAd/shokugeki-no.gif",
+}
+ASSET_FALLBACKS = {
+    "welcome": ["welcome2", "meow", "automation"],
 }
 CACHE_DIR = Path("data/anime_gifs")
 MEDIA_INDEX = CACHE_DIR / "tg_media_index.json"  # ذخیره دائمی file_id / Document
@@ -45,7 +50,8 @@ def gifs_enabled() -> bool:
     cfg = _read_bot_config()
     if "anime_gif_enabled" in cfg:
         return bool(cfg["anime_gif_enabled"])
-    return os.environ.get(_ENV_DEFAULT, "0") == "1"
+    # پیش‌فرض روشن اگر env ست نشده (بهتر برای پنل)
+    return os.environ.get(_ENV_DEFAULT, "1") == "1"
 
 
 def reset_failures() -> None:
@@ -159,15 +165,32 @@ async def media_for_send(key):
     if not gifs_enabled():
         return None
     _ensure_loaded()
+    # file_id ذخیره‌شده
     ref = _TG_MEDIA.get(key)
     if ref is not None:
         return ref
-    return await get_media(key)
+    # دانلود / کش محلی
+    path = await get_media(key)
+    if path:
+        return path
+    # fallback keys
+    for alt in ASSET_FALLBACKS.get(key, []):
+        ref = _TG_MEDIA.get(alt)
+        if ref is not None:
+            return ref
+        path = await get_media(alt)
+        if path:
+            return path
+    # بنر ثابت محلی
+    for local in (Path("assets/panel_banner.jpg"), Path("assets/welcome.gif"), Path("assets/welcome.jpg")):
+        if local.is_file() and local.stat().st_size > 0:
+            return str(local)
+    return None
 
 
 # بعد از شکست دانلود، تا این مدت (ثانیه) دوباره تلاش نمی‌کنه تا پنل کند نشه
-FAIL_COOLDOWN = 1800
-DOWNLOAD_TIMEOUT = 10
+FAIL_COOLDOWN = 300
+DOWNLOAD_TIMEOUT = 15
 _FAIL_UNTIL = {}
 
 
