@@ -106,9 +106,23 @@ def _write_json_atomic(path: str, payload: dict) -> None:
 
 
 def read_config():
-    # اگر تنظیمات ربات واسطه معتبر باشد، حالت مولتی‌سشن فعال می‌شود.
-    # خرابی config.json نباید باعث جایگزینی بی‌صدای آن و از دست رفتن تنظیمات شود.
+    """خواندن تنظیمات؛ env اولویت دارد (مناسب Railway)."""
+    def _env_api():
+        api_id = os.getenv("API_ID") or os.getenv("BOT_API_ID") or os.getenv("TG_API_ID")
+        api_hash = os.getenv("API_HASH") or os.getenv("BOT_API_HASH") or os.getenv("TG_API_HASH")
+        out = {}
+        if api_id:
+            try:
+                out["api_id"] = int(str(api_id).strip())
+            except ValueError:
+                pass
+        if api_hash and str(api_hash).strip() not in ("", "YOUR_API_HASH_HERE", "PASTE_BOT_API_HASH_HERE"):
+            out["api_hash"] = str(api_hash).strip()
+        return out
+
+    env_token = (os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
     bot_config_path = "bot_config.json"
+    b_cfg = None
     if os.path.exists(bot_config_path):
         try:
             with open(bot_config_path, "r", encoding="utf-8") as bf:
@@ -116,56 +130,67 @@ def read_config():
         except (OSError, UnicodeError, json.JSONDecodeError):
             b_cfg = None
 
-        if isinstance(b_cfg, dict):
-            token = b_cfg.get("bot_token")
-            if token and token not in ("YOUR_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE"):
-                if os.path.exists(CONFIG_FILE):
-                    try:
-                        with open(CONFIG_FILE, "r", encoding="utf-8") as cf:
-                            cfg = json.load(cf)
-                        if not isinstance(cfg, dict):
-                            raise ValueError("ریشه‌ی config.json باید یک شیء JSON باشد.")
-                    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as err:
-                        raise SystemExit(
-                            f"[!] فایل {CONFIG_FILE} خراب یا نامعتبر است؛ برای جلوگیری از "
-                            f"از دست رفتن تنظیمات، فایل تغییر داده نشد. جزئیات: {err}"
-                        ) from err
-                else:
-                    cfg = {}
+    token = None
+    if isinstance(b_cfg, dict):
+        token = b_cfg.get("bot_token")
+    if env_token:
+        token = env_token
 
-                if not cfg.get("multi_session"):
-                    cfg["multi_session"] = True
-                    try:
-                        _write_json_atomic(CONFIG_FILE, cfg)
-                    except OSError as err:
-                        raise SystemExit(
-                            f"[!] ذخیره‌ی تنظیمات مولتی‌سشن در {CONFIG_FILE} ناموفق بود: {err}"
-                        ) from err
-                return cfg
+    # حالت مولتی‌سشن اگر توکن ربات باشد
+    if token and token not in ("YOUR_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE"):
+        cfg = {}
+        if os.path.exists(CONFIG_FILE):
+            try:
+                with open(CONFIG_FILE, "r", encoding="utf-8") as cf:
+                    cfg = json.load(cf)
+                if not isinstance(cfg, dict):
+                    cfg = {}
+            except (OSError, UnicodeError, json.JSONDecodeError):
+                cfg = {}
+        cfg["multi_session"] = True
+        cfg.update({k: v for k, v in _env_api().items()})
+        # از bot_config هم api بگیر
+        if isinstance(b_cfg, dict):
+            if b_cfg.get("bot_api_id") and not cfg.get("api_id"):
+                try:
+                    cfg["api_id"] = int(b_cfg["bot_api_id"])
+                except Exception:
+                    pass
+            if b_cfg.get("bot_api_hash") and not cfg.get("api_hash"):
+                cfg["api_hash"] = str(b_cfg["bot_api_hash"])
+        try:
+            _write_json_atomic(CONFIG_FILE, cfg)
+        except OSError:
+            pass
+        return cfg
 
     if not os.path.exists(CONFIG_FILE):
         if os.path.exists(EXAMPLE_CONFIG_FILE):
-            with open(EXAMPLE_CONFIG_FILE, 'r', encoding='utf-8') as s_file:
+            with open(EXAMPLE_CONFIG_FILE, "r", encoding="utf-8") as s_file:
                 c_data = s_file.read()
-            with open(CONFIG_FILE, 'w', encoding='utf-8') as d_file:
+            with open(CONFIG_FILE, "w", encoding="utf-8") as d_file:
                 d_file.write(c_data)
         else:
-            with open(CONFIG_FILE, 'w', encoding='utf-8') as d_file:
+            with open(CONFIG_FILE, "w", encoding="utf-8") as d_file:
                 d_file.write('{"multi_session": false}')
 
     try:
-        with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
+        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
             cfg_json = json.load(f)
             if not isinstance(cfg_json, dict):
                 raise ValueError("ریشه‌ی تنظیمات باید یک شیء JSON باشد.")
+            cfg_json.update({k: v for k, v in _env_api().items() if v})
             if cfg_json.get("multi_session", False):
                 return cfg_json
             a_id = cfg_json.get("api_id")
             a_hash = cfg_json.get("api_hash")
             if not a_id or a_id == 123456 or not a_hash or a_hash == "YOUR_API_HASH_HERE":
                 print(f"[!] Invalid api_id/api_hash in '{CONFIG_FILE}'.")
+                print("[!] در Railway این Variables را ست کن: API_ID, API_HASH, BOT_TOKEN")
                 sys.exit(1)
             return cfg_json
+    except SystemExit:
+        raise
     except Exception as err:
         print(f"[!] Config load error: {err}")
         sys.exit(1)

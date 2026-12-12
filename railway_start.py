@@ -10,15 +10,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 os.chdir(ROOT)
 
-# پوشه‌های لازم
 for d in ("data", "sessions", "settings", "data/saved_media", "data/eventlog"):
     Path(d).mkdir(parents=True, exist_ok=True)
 
-# ── ساخت bot_config.json از متغیرهای محیطی (اگر فایل نباشد یا از env پر شود) ──
 BOT_CFG_PATH = Path("bot_config.json")
 
-def _env(name: str, default: str = "") -> str:
-    return (os.getenv(name) or default).strip()
 
 def build_bot_config() -> dict:
     existing = {}
@@ -38,11 +34,14 @@ def build_bot_config() -> dict:
                     return cast(v.strip())
                 except Exception:
                     return v.strip()
-        if key in existing and existing[key] not in (None, "", "YOUR_BOT_TOKEN_HERE", 123456, "PASTE_BOT_API_HASH_HERE"):
+        if key in existing and existing[key] not in (
+            None, "", "YOUR_BOT_TOKEN_HERE", "YOUR_BOT_TOKEN",
+            123456, "123456", "PASTE_BOT_API_HASH_HERE", "YOUR_API_HASH_HERE",
+        ):
             return existing[key]
         return default
 
-    cfg = {
+    return {
         "bot_token": pick("bot_token", "BOT_TOKEN", "TELEGRAM_BOT_TOKEN", default="YOUR_BOT_TOKEN_HERE"),
         "admin_id": pick("admin_id", "ADMIN_ID", cast=int, default=0),
         "bot_api_id": pick("bot_api_id", "API_ID", "BOT_API_ID", "TG_API_ID", cast=int, default=0),
@@ -60,64 +59,63 @@ def build_bot_config() -> dict:
         },
         "anime_gif_enabled": os.getenv("ENABLE_ANIME_GIF", "0") == "1",
     }
-    return cfg
 
 
 def main():
-    # وب‌پنل روی پورت Railway
     if not os.getenv("ENABLE_WEBPANEL"):
         os.environ["ENABLE_WEBPANEL"] = "1"
     if not os.getenv("PANEL_PORT") and os.getenv("PORT"):
         os.environ["PANEL_PORT"] = os.environ["PORT"]
-    # PANEL_URL را خودت در Railway بگذار (دامنه عمومی سرویس)
 
     cfg = build_bot_config()
     BOT_CFG_PATH.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # config.json مولتی‌سشن
+    # همیشه از env روی config.json بنویس (جایگزین placeholder)
     conf_path = Path("config.json")
     conf = {}
     if conf_path.exists():
         try:
             conf = json.loads(conf_path.read_text(encoding="utf-8"))
+            if not isinstance(conf, dict):
+                conf = {}
         except Exception:
             conf = {}
+
     conf["multi_session"] = True
-    # api برای سلف‌ها (از همان API_ID/HASH)
     if cfg.get("bot_api_id"):
-        conf.setdefault("api_id", cfg["bot_api_id"])
+        conf["api_id"] = int(cfg["bot_api_id"])
     if cfg.get("bot_api_hash"):
-        conf.setdefault("api_hash", cfg["bot_api_hash"])
+        conf["api_hash"] = str(cfg["bot_api_hash"])
     conf_path.write_text(json.dumps(conf, ensure_ascii=False, indent=2), encoding="utf-8")
 
     missing = []
-    if not cfg.get("bot_token") or cfg["bot_token"] == "YOUR_BOT_TOKEN_HERE":
+    if not cfg.get("bot_token") or cfg["bot_token"] in ("YOUR_BOT_TOKEN_HERE", "YOUR_BOT_TOKEN"):
         missing.append("BOT_TOKEN")
     if not cfg.get("admin_id"):
         missing.append("ADMIN_ID")
-    if not cfg.get("bot_api_id"):
+    if not cfg.get("bot_api_id") or int(cfg.get("bot_api_id") or 0) in (0, 123456):
         missing.append("API_ID")
-    if not cfg.get("bot_api_hash"):
+    if not cfg.get("bot_api_hash") or cfg.get("bot_api_hash") in ("", "YOUR_API_HASH_HERE", "PASTE_BOT_API_HASH_HERE"):
         missing.append("API_HASH")
     if missing:
         print("[!] متغیرهای لازم تنظیم نشده:", ", ".join(missing))
-        print("    در Railway → Variables این‌ها را اضافه کن و Redeploy بزن.")
+        print("    Railway → Variables → این کلیدها را با مقدار واقعی پر کن و Redeploy بزن.")
         sys.exit(1)
 
-        db_url = (
+    db_url = (
         os.getenv("DATABASE_URL")
         or os.getenv("DATABASE_PUBLIC_URL")
         or os.getenv("POSTGRES_URL")
         or ""
     )
     if db_url:
-        print("[+] Database: PostgreSQL (DATABASE_URL)")
+        print("[+] Database: PostgreSQL")
     else:
-        print("[!] DATABASE_URL نیست — از SQLite محلی استفاده می‌شود. برای Railway حتماً Postgres اضافه کن.")
+        print("[!] DATABASE_URL نیست — SQLite محلی")
 
-    print("[+] Railway start → multi-session bot_manager via main.py")
+    print("[+] bot_config OK · multi_session=1 · api_id=", conf.get("api_id"))
     print(f"[+] PORT={os.getenv('PORT')} PANEL_URL={os.getenv('PANEL_URL', '')}")
-    # اجرای main
+
     import runpy
     sys.argv = ["main.py"]
     runpy.run_path(str(ROOT / "main.py"), run_name="__main__")
