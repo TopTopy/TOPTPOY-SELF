@@ -86,6 +86,49 @@ class ClusterDB:
         log.warning("PostgreSQL reconnecting...")
         self._connect_pg()
 
+    def _repair_pg_users(self, cur) -> None:
+        """اگر جدول users از نسخهٔ قبلی ستون user_id / session_string نداشته باشد، مثل Onyx درستش کن."""
+        cur.execute(
+            """
+            SELECT column_name FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'users'
+            """
+        )
+        cols = {row[0] for row in cur.fetchall()}
+        if not cols:
+            return
+        if "user_id" not in cols:
+            cur.execute("ALTER TABLE users RENAME TO users_legacy_shape")
+            cur.execute(
+                """
+                CREATE TABLE users (
+                    user_id BIGINT PRIMARY KEY,
+                    phone TEXT DEFAULT '',
+                    first_name TEXT DEFAULT '',
+                    last_name TEXT DEFAULT '',
+                    session_string TEXT DEFAULT '',
+                    settings JSONB DEFAULT '{}'::jsonb,
+                    is_active BOOLEAN DEFAULT TRUE,
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                )
+                """
+            )
+            log.warning("users table had no user_id; recreated (old table kept as users_legacy_shape)")
+            return
+        alters = {
+            "phone": "TEXT DEFAULT ''",
+            "first_name": "TEXT DEFAULT ''",
+            "last_name": "TEXT DEFAULT ''",
+            "session_string": "TEXT DEFAULT ''",
+            "settings": "JSONB DEFAULT '{}'::jsonb",
+            "is_active": "BOOLEAN DEFAULT TRUE",
+            "created_at": "TIMESTAMPTZ DEFAULT NOW()",
+        }
+        for name, ddl in alters.items():
+            if name not in cols:
+                cur.execute(f"ALTER TABLE users ADD COLUMN {name} {ddl}")
+                log.info("users.%s added", name)
+
     def _init_schema(self):
         with self.lock:
             if self.kind == "sqlite":
@@ -130,6 +173,7 @@ class ClusterDB:
                         )
                         """
                     )
+                    self._repair_pg_users(cur)
             if self.kind == "sqlite":
                 self.conn.execute(
                     """

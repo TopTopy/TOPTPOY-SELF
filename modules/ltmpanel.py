@@ -528,18 +528,9 @@ async def prefetch(client, uid, owner=None):
 
 
 async def _edit(ev, text, kb):
-    """ویرایش داخل مدیریت سلف؛ هر بار یک گیف رندوم غیر از ولکام."""
-    media = None
-    try:
-        from modules.anime_media import random_feature_media
-        media = await random_feature_media()
-    except Exception as exc:
-        print(f"[!] [LTMPANEL] gif: {type(exc).__name__}: {exc}")
+    """ویرایش متن و دکمه‌ها. مدیا عوض نمی‌شود تا FloodWait نگیرد."""
     status, info = await edit_guard.edit_callback(
-        ev, text, buttons=kb, file=media, link_preview=False, tag="ltmpanel")
-    if status == edit_guard.ERROR and media is not None:
-        status, info = await edit_guard.edit_callback(
-            ev, text, buttons=kb, link_preview=False, tag="ltmpanel")
+        ev, text, buttons=kb, link_preview=False, tag="ltmpanel")
     if status == edit_guard.ERROR:
         print(f"[!] [LTMPANEL] edit error: {type(info).__name__}: {info}")
     return status

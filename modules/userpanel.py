@@ -170,18 +170,9 @@ def register_user_panel(bot, get_client, can_access):
                 return
 
             async def show(text, kb, toast=None, alert=False):
-                from modules.anime_media import panel_media_key, random_feature_media
-                media_key = panel_media_key(cmd, a, b)
-                if media_key in ("welcome", "welcome2"):
-                    media = None
-                else:
-                    media = await random_feature_media()
-                status, info = await _edit(ev, text, kb, bot=bot, media=media)
+                status, info = await _edit(ev, text, kb, bot=bot, media=None)
                 if status in (edit_guard.THROTTLED, edit_guard.FLOOD):
-                    # ویرایش انجام نشد؛ کاربر را خبر می‌کنیم و هیچ پیام جدیدی نمی‌سازیم
-                    notice = edit_guard.wait_notice(info)
-                    text_out = f"{toast}\n{notice}" if toast else notice
-                    return await ev.answer(text_out[:200], alert=False)
+                    return await ev.answer()
                 if toast is None: await ev.answer()
                 else: await ev.answer(toast, alert=alert)
 

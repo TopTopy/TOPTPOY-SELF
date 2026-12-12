@@ -78,7 +78,6 @@ def register_flood(key, seconds, tag: str = "edit") -> float:
     wait = max(1, int(seconds or 1)) + 1
     _cooldown_until[key] = max(_cooldown_until.get(key, 0.0), now + wait)
     if now >= _announced_until.get(key, 0.0):
-        print(f"[EDIT-GUARD] {tag}: FloodWait {wait}s; ویرایش این پیام موقتاً متوقف شد.")
         _announced_until[key] = now + wait
     _prune(now)
     return wait

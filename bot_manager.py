@@ -135,7 +135,7 @@ async def replace_callback_message(ev, bot, text, **kwargs):
         await _answer_quietly(ev)
         return None
     if status in (edit_guard.THROTTLED, edit_guard.FLOOD):
-        await _answer_quietly(ev, edit_guard.wait_notice(info))
+        await _answer_quietly(ev)
         return None
 
     # status == ERROR
@@ -150,8 +150,8 @@ async def replace_callback_message(ev, bot, text, **kwargs):
             msg = await bot.send_file(ev.chat_id, media, caption=text, buttons=buttons)
         else:
             msg = await bot.send_message(ev.chat_id, text, buttons=buttons, link_preview=link_preview, **kwargs)
-    except FloodWaitError as exc:
-        await _answer_quietly(ev, edit_guard.wait_notice(exc.seconds))
+    except FloodWaitError:
+        await _answer_quietly(ev)
         return None
     _remember_msg_id(ev, msg)
     await _answer_quietly(ev)
