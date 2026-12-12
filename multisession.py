@@ -728,8 +728,23 @@ def get_session_filepath(user_id: int) -> str:
     return str(SESSIONS_DIR / f"session_{user_id}.session")
 
 
+def _validate_session_string(session_str: str):
+    """اگر رشته سشن معتبر باشد همان را برمی‌گرداند، وگرنه None."""
+    if not session_str or not isinstance(session_str, str):
+        return None
+    s = session_str.strip()
+    if len(s) < 10:
+        return None
+    try:
+        StringSession(s)
+        return s
+    except Exception as exc:
+        print(f"[!] invalid session string ignored: {type(exc).__name__}: {exc}")
+        return None
+
+
 def _load_session_string_from_db(user_id: int):
-    """سشن ذخیره‌شده در PostgreSQL/cluster DB را برمی‌گرداند (رمزگشایی‌شده)."""
+    """سشن ذخیره‌شده در DB را رمزگشایی و اعتبارسنجی می‌کند."""
     try:
         from cluster_db import get_db
         rec = get_db().get("sessions", str(user_id), None)
@@ -740,12 +755,14 @@ def _load_session_string_from_db(user_id: int):
             return None
         try:
             from cluster import dec
-            return dec(raw)
+            decoded = dec(raw)
         except Exception:
-            return raw
+            decoded = raw
+        return _validate_session_string(decoded)
     except Exception as exc:
         print(f"[!] load session from DB failed for {user_id}: {type(exc).__name__}: {exc}")
         return None
+
 
 
 def persist_user_session(user_id: int, client: TelegramClient) -> bool:
@@ -817,23 +834,31 @@ def clear_persisted_session(user_id: int) -> None:
             pass
 
 
-def _resolve_session_for_user(user_id: int):
-    """اولویت: StringSession از DB → کش .string → فایل SQLite Telethon."""
+def _resolve_session_for_user(user_id: int, prefer_file: bool = False):
+    """DB → کش → فایل. با prefer_file اول فایل SQLite (بعد از لاگین تازه)."""
+    session_file_prefix = str(SESSIONS_DIR / f"session_{user_id}")
+    file_exists = Path(session_file_prefix + ".session").exists()
+    if prefer_file and file_exists:
+        return session_file_prefix
+
     session_str = _load_session_string_from_db(user_id)
     if not session_str:
         cache = SESSIONS_DIR / f"session_{user_id}.string"
         if cache.exists():
             try:
-                session_str = cache.read_text(encoding="utf-8").strip()
+                session_str = _validate_session_string(cache.read_text(encoding="utf-8").strip())
             except OSError:
                 session_str = None
     if session_str:
-        return StringSession(session_str)
-    session_file_prefix = str(SESSIONS_DIR / f"session_{user_id}")
-    if Path(session_file_prefix + ".session").exists():
+        try:
+            return StringSession(session_str)
+        except Exception as exc:
+            print(f"[!] StringSession construct failed for {user_id}: {exc}")
+
+    if file_exists:
         return session_file_prefix
-    # سشن خالی — فقط برای لاگین تازه معنا دارد
     return StringSession()
+
 
 
 def user_has_stored_session(user_id: int) -> bool:
@@ -845,7 +870,7 @@ def user_has_stored_session(user_id: int) -> bool:
         return True
     return False
 
-async def start_user_client(user_id, api_id, api_hash, proxy_kwargs=None, device_model=None, system_version=None, app_version=None, lang_code="en", system_lang_code="en"):
+async def start_user_client(user_id, api_id, api_hash, proxy_kwargs=None, device_model=None, system_version=None, app_version=None, lang_code="en", system_lang_code="en", prefer_file: bool = False):
     """شروع سشن یک کاربر؛ با قفل کاربر، تا دو اتصال همزمان برای یک سشن ساخته نشود."""
     lock = _start_locks.get(user_id)
     if lock is None:
@@ -855,10 +880,10 @@ async def start_user_client(user_id, api_id, api_hash, proxy_kwargs=None, device
         return await _start_user_client_locked(
             user_id, api_id, api_hash, proxy_kwargs,
             device_model=device_model, system_version=system_version, app_version=app_version,
-            lang_code=lang_code, system_lang_code=system_lang_code)
+            lang_code=lang_code, system_lang_code=system_lang_code, prefer_file=prefer_file)
 
 
-async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None, device_model=None, system_version=None, app_version=None, lang_code="en", system_lang_code="en"):
+async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None, device_model=None, system_version=None, app_version=None, lang_code="en", system_lang_code="en", prefer_file: bool = False):
     last_start_failure.pop(user_id, None)
     if user_id in active_user_clients:
         existing_client = active_user_clients[user_id]
@@ -874,7 +899,13 @@ async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None
             pass
     
     ensure_environment_directories()
-    session_obj = _resolve_session_for_user(user_id)
+    try:
+        api_id = int(api_id)
+    except Exception:
+        return False, f"api_id نامعتبر است: {api_id!r}"
+    if not api_hash or not str(api_hash).strip():
+        return False, "api_hash خالی است"
+    session_obj = _resolve_session_for_user(user_id, prefer_file=prefer_file)
     proxy_options = proxy_kwargs or {}
     client_kwargs = {**proxy_options}
     if device_model: client_kwargs["device_model"] = device_model
@@ -883,7 +914,11 @@ async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None
     if lang_code: client_kwargs["lang_code"] = lang_code
     if system_lang_code: client_kwargs["system_lang_code"] = system_lang_code
 
-    user_client = TelegramClient(session_obj, api_id, api_hash, **client_kwargs)
+    try:
+        user_client = TelegramClient(session_obj, api_id, api_hash, **client_kwargs)
+    except Exception as build_err:
+        print(f"[!] TelegramClient build failed for {user_id}: {type(build_err).__name__}: {build_err}")
+        return False, f"ساخت کلاینت ناموفق: {type(build_err).__name__}: {build_err}"
     try:
         # 🆕 timeout 30 ثانیه‌ای برای connect (جلوگیری از قفل شدن)
         try:

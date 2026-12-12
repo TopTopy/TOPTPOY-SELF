@@ -370,13 +370,17 @@ async def _complete_login(bot, user_id: int, state: dict, main_config: dict, via
     api_hash = owner_api_hash or state.get("api_hash")
     try:
         success, msg = await start_user_client(
-            user_id, api_id, api_hash, get_proxy_kwargs(main_config), **device)
+            user_id, api_id, api_hash, get_proxy_kwargs(main_config), prefer_file=True, **device)
     except Exception as exc:
+        import traceback
+        print(f"[LOGIN] start_user_client exception for {user_id}: {type(exc).__name__}: {exc}")
+        traceback.print_exc()
         _rollback_login_session(user_id, backup_path)
         if state.get("login_session_prefix"):
             _remove_login_session_files(state["login_session_prefix"])
         await send_fresh_user_message(
-            bot, user_id, f"❌ فعال‌سازی سشن با خطای داخلی روبه‌رو شد: {type(exc).__name__}"
+            bot, user_id,
+            f"❌ فعال‌سازی سشن با خطای داخلی روبه‌رو شد: {type(exc).__name__}: {str(exc)[:180]}"
         )
         return
 
