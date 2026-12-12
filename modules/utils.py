@@ -71,10 +71,22 @@ def load_json_setting(fn: str, default=None):
     else:
         fallback_copy = copy.deepcopy(fallback)
 
-    # 1) PostgreSQL / cluster DB
+    # 1) جدول users.settings (مثل Onyx) سپس kv
     try:
         from cluster_db import get_db
-        rec = get_db().get("settings", fn, None)
+        db = get_db()
+        row = None
+        uid = None
+        import re as _re
+        m = _re.match(r"^(.+)_(\d+)\.json$", fn)
+        if m:
+            uid = int(m.group(2))
+            row = db.get_user_row(uid)
+        if row and isinstance(row.get("settings"), dict) and fn in row["settings"]:
+            data = row["settings"][fn]
+            if isinstance(data, (dict, list)):
+                return copy.deepcopy(data)
+        rec = db.get("settings", fn, None)
         if isinstance(rec, dict):
             data = rec["data"] if "data" in rec and isinstance(rec.get("data"), (dict, list)) else rec
             if isinstance(data, (dict, list)):
@@ -139,6 +151,10 @@ def save_json_setting(fn: str, data):
         else:
             payload = {"data": data}
         get_db().put("settings", fn, payload)
+        import re as _re
+        m = _re.match(r"^(.+)_(\d+)\.json$", fn)
+        if m:
+            get_db().upsert_user(int(m.group(2)), settings_key=fn, settings_value=data)
     except Exception as ex:
         print(f"[!] error saving {fn} to DB: {ex}")
 

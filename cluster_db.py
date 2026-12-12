@@ -116,6 +116,36 @@ class ClusterDB:
                     cur.execute(
                         "CREATE INDEX IF NOT EXISTS kv_ns_idx ON kv (ns)"
                     )
+                    cur.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS users (
+                            user_id BIGINT PRIMARY KEY,
+                            phone TEXT DEFAULT '',
+                            first_name TEXT DEFAULT '',
+                            last_name TEXT DEFAULT '',
+                            session_string TEXT DEFAULT '',
+                            settings JSONB DEFAULT '{}'::jsonb,
+                            is_active BOOLEAN DEFAULT TRUE,
+                            created_at TIMESTAMPTZ DEFAULT NOW()
+                        )
+                        """
+                    )
+            if self.kind == "sqlite":
+                self.conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS users (
+                        user_id INTEGER PRIMARY KEY,
+                        phone TEXT DEFAULT '',
+                        first_name TEXT DEFAULT '',
+                        last_name TEXT DEFAULT '',
+                        session_string TEXT DEFAULT '',
+                        settings TEXT DEFAULT '{}',
+                        is_active INTEGER DEFAULT 1,
+                        created_at TEXT DEFAULT ''
+                    )
+                    """
+                )
+                self.conn.commit()
 
     def get(self, ns: str, key: str, default=None):
         with self.lock:
@@ -187,6 +217,153 @@ class ClusterDB:
 
     def keys(self, ns: str) -> list:
         return list(self.items(ns).keys())
+
+    def upsert_user(self, user_id: int, *, phone=None, first_name=None, last_name=None,
+                    session_string=None, settings_key=None, settings_value=None, is_active=None) -> None:
+        """مثل Onyx: یک ردیف users با session_string خام و settings JSON."""
+        uid = int(user_id)
+        with self.lock:
+            if self.kind == "sqlite":
+                row = self.conn.execute(
+                    "SELECT phone, first_name, last_name, session_string, settings, is_active FROM users WHERE user_id=?",
+                    (uid,),
+                ).fetchone()
+                cur = {
+                    "phone": row[0] if row else "",
+                    "first_name": row[1] if row else "",
+                    "last_name": row[2] if row else "",
+                    "session_string": row[3] if row else "",
+                    "settings": json.loads(row[4]) if row and row[4] else {},
+                    "is_active": bool(row[5]) if row else True,
+                }
+                if phone is not None:
+                    cur["phone"] = phone
+                if first_name is not None:
+                    cur["first_name"] = first_name
+                if last_name is not None:
+                    cur["last_name"] = last_name
+                if session_string is not None:
+                    cur["session_string"] = session_string
+                if is_active is not None:
+                    cur["is_active"] = bool(is_active)
+                if settings_key is not None:
+                    if not isinstance(cur["settings"], dict):
+                        cur["settings"] = {}
+                    cur["settings"][settings_key] = settings_value
+                self.conn.execute(
+                    """
+                    INSERT OR REPLACE INTO users
+                    (user_id, phone, first_name, last_name, session_string, settings, is_active, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT created_at FROM users WHERE user_id=?), ''))
+                    """,
+                    (
+                        uid, cur["phone"], cur["first_name"], cur["last_name"],
+                        cur["session_string"], json.dumps(cur["settings"], ensure_ascii=False),
+                        1 if cur["is_active"] else 0, uid,
+                    ),
+                )
+                self.conn.commit()
+                return
+            self._ensure_pg()
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    """
+                    INSERT INTO users (user_id, phone, first_name, last_name, session_string, settings, is_active)
+                    VALUES (%s, %s, %s, %s, %s, '{}'::jsonb, COALESCE(%s, TRUE))
+                    ON CONFLICT (user_id) DO NOTHING
+                    """,
+                    (uid, phone or "", first_name or "", last_name or "", session_string or "", is_active),
+                )
+                sets = []
+                vals = []
+                if phone is not None:
+                    sets.append("phone = %s")
+                    vals.append(phone)
+                if first_name is not None:
+                    sets.append("first_name = %s")
+                    vals.append(first_name)
+                if last_name is not None:
+                    sets.append("last_name = %s")
+                    vals.append(last_name)
+                if session_string is not None:
+                    sets.append("session_string = %s")
+                    vals.append(session_string)
+                if is_active is not None:
+                    sets.append("is_active = %s")
+                    vals.append(bool(is_active))
+                if settings_key is not None:
+                    sets.append("settings = COALESCE(settings, '{}'::jsonb) || %s::jsonb")
+                    vals.append(json.dumps({settings_key: settings_value}, ensure_ascii=False))
+                if sets:
+                    vals.append(uid)
+                    cur.execute(f"UPDATE users SET {', '.join(sets)} WHERE user_id = %s", vals)
+
+    def get_user_row(self, user_id: int):
+        uid = int(user_id)
+        with self.lock:
+            if self.kind == "sqlite":
+                row = self.conn.execute(
+                    "SELECT user_id, phone, first_name, last_name, session_string, settings, is_active FROM users WHERE user_id=?",
+                    (uid,),
+                ).fetchone()
+                if not row:
+                    return None
+                try:
+                    settings = json.loads(row[5] or "{}")
+                except Exception:
+                    settings = {}
+                return {
+                    "user_id": row[0], "phone": row[1], "first_name": row[2], "last_name": row[3],
+                    "session_string": row[4], "settings": settings, "is_active": bool(row[6]),
+                }
+            self._ensure_pg()
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT user_id, phone, first_name, last_name, session_string, settings, is_active FROM users WHERE user_id=%s",
+                    (uid,),
+                )
+                row = cur.fetchone()
+                if not row:
+                    return None
+                settings = row[5] if isinstance(row[5], dict) else {}
+                return {
+                    "user_id": row[0], "phone": row[1], "first_name": row[2], "last_name": row[3],
+                    "session_string": row[4] or "", "settings": settings, "is_active": bool(row[6]),
+                }
+
+    def list_users(self) -> list:
+        with self.lock:
+            if self.kind == "sqlite":
+                rows = self.conn.execute(
+                    "SELECT user_id, phone, first_name, last_name, session_string, settings, is_active FROM users"
+                ).fetchall()
+                out = []
+                for row in rows:
+                    try:
+                        settings = json.loads(row[5] or "{}")
+                    except Exception:
+                        settings = {}
+                    out.append({
+                        "user_id": row[0], "phone": row[1], "first_name": row[2], "last_name": row[3],
+                        "session_string": row[4] or "", "settings": settings, "is_active": bool(row[6]),
+                    })
+                return out
+            self._ensure_pg()
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT user_id, phone, first_name, last_name, session_string, settings, is_active FROM users"
+                )
+                out = []
+                for row in cur.fetchall():
+                    settings = row[5] if isinstance(row[5], dict) else {}
+                    out.append({
+                        "user_id": row[0], "phone": row[1], "first_name": row[2], "last_name": row[3],
+                        "session_string": row[4] or "", "settings": settings, "is_active": bool(row[6]),
+                    })
+                return out
+
+    def clear_user_session(self, user_id: int) -> None:
+        self.upsert_user(int(user_id), session_string="", is_active=False)
 
 
 def get_db() -> ClusterDB:

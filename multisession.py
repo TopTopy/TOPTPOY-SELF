@@ -769,7 +769,16 @@ def _validate_session_string(session_str: str):
 
 
 def _load_session_string_from_db(user_id: int):
-    """سشن ذخیره‌شده در DB را رمزگشایی و اعتبارسنجی می‌کند."""
+    """اول جدول users.session_string (خام مثل Onyx)، بعد kv قدیمی."""
+    try:
+        from cluster_db import get_db
+        row = get_db().get_user_row(int(user_id))
+        if row and row.get("session_string"):
+            valid = _validate_session_string(row["session_string"])
+            if valid:
+                return valid
+    except Exception as exc:
+        print(f"[!] users.session_string load {user_id}: {type(exc).__name__}: {exc}")
     try:
         from cluster_db import get_db
         rec = get_db().get("sessions", str(user_id), None)
@@ -778,12 +787,13 @@ def _load_session_string_from_db(user_id: int):
         raw = rec.get("sess") if isinstance(rec, dict) else rec
         if not raw or not isinstance(raw, str):
             return None
+        # اگر رمز شده باشد، تلاش برای رمزگشایی؛ وگرنه خود رشته
         try:
             from cluster import dec
             decoded = dec(raw)
         except Exception:
             decoded = raw
-        return _validate_session_string(decoded)
+        return _validate_session_string(decoded) or _validate_session_string(raw)
     except Exception as exc:
         print(f"[!] load session from DB failed for {user_id}: {type(exc).__name__}: {exc}")
         return None
@@ -798,27 +808,28 @@ def persist_user_session(user_id: int, client: TelegramClient) -> bool:
         session_str = StringSession.save(client.session)
         if not session_str:
             return False
-        stored = session_str
-        encrypted = False
+        # مثل Onyx: session_string خام داخل جدول users (بدون رمز وابسته به HOST_KEY)
         try:
-            from cluster import enc
-            maybe = enc(session_str)
-            # فقط اگر واقعاً با dec برگردد قبول کن
-            from cluster import dec
-            if _validate_session_string(dec(maybe)):
-                stored = maybe
-                encrypted = True
-        except Exception:
-            stored = session_str
-            encrypted = False
+            from cluster_db import get_db
+            get_db().upsert_user(
+                int(user_id),
+                session_string=session_str,
+                is_active=True,
+            )
+        except Exception as exc:
+            print(f"[!] users table save failed for {user_id}: {type(exc).__name__}: {exc}")
+        # نسخه قدیمی kv هم نگه داشته می‌شود تا resumeهای قبلی نشکند
         payload = {
-            "sess": stored,
-            "enc": encrypted,
+            "sess": session_str,
+            "enc": False,
             "saved_at": time.time(),
             "user_id": int(user_id),
         }
-        from cluster_db import get_db
-        get_db().put("sessions", str(user_id), payload)
+        try:
+            from cluster_db import get_db
+            get_db().put("sessions", str(user_id), payload)
+        except Exception as exc:
+            print(f"[!] kv session save failed for {user_id}: {exc}")
         # همگام‌سازی فلگ در bot_data برای resume
         try:
             data = load_bot_data()
@@ -852,6 +863,7 @@ def clear_persisted_session(user_id: int) -> None:
     try:
         from cluster_db import get_db
         get_db().delete("sessions", str(user_id))
+        get_db().clear_user_session(int(user_id))
     except Exception as exc:
         print(f"[!] clear session DB failed for {user_id}: {type(exc).__name__}")
     for path in (
@@ -1026,6 +1038,13 @@ async def resume_all_sessions(main_config: dict) -> None:
         for k in db.keys("sessions"):
             if str(k).isdigit():
                 session_ids.add(str(k))
+        try:
+            for row in db.list_users():
+                if row.get("session_string"):
+                    session_ids.add(str(row["user_id"]))
+            print(f"[RESUME] users table with session: {sum(1 for r in db.list_users() if r.get('session_string'))}")
+        except Exception as exc:
+            print(f"[RESUME] users table: {type(exc).__name__}: {exc}")
         print(f"[RESUME] sessions in DB: {len(session_ids)}")
     except Exception as exc:
         print(f"[RESUME] could not list DB sessions: {type(exc).__name__}: {exc}")
