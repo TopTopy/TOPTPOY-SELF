@@ -191,27 +191,10 @@ def _is_on(uid: int, ctx: int, feat: str) -> bool:
 def build_main(owner, uid, ctx=0):
     kb = [
         [_btn("👤 حساب کاربری", up._cb(owner, "acc", "", "", ctx), "b"),
-         _btn("📖 راهنما", up._cb(owner, "hl", "", "", ctx), "b")],
+         _btn("🎛 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "b")],
         [_btn("❌ بستن پنل", up._cb(owner, "cl", "", "", ctx), "r")],
     ]
-    text = BANNER_TEXT + "🎛 **پنل مدیریت سلف**\n👇 یکی از گزینه‌ها را انتخاب کنید:"
-    return text, kb
-
-
-def build_help_page(owner, uid, ctx=0):
-    text = (
-        BANNER_TEXT
-        + "📖 **راهنمای پنل**\n\n"
-        + "• از **حساب کاربری** وضعیت اشتراک و مشخصات را ببین.\n"
-        + "• از داخل حساب، **مدیریت سلف** را باز کن تا قابلیت‌ها را روشن/خاموش کنی.\n"
-        + "• بخش‌ها: عمومی · خودکار · بازی · امنیت و ظاهر\n"
-        + "• برای بستن همین پنل از دکمه ❌ استفاده کن.\n\n"
-        + "دستور سریع: `.پنل` در هر چت"
-    )
-    kb = [
-        [_btn("🎛 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "b")],
-        [_btn("🔙 منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")],
-    ]
+    text = BANNER_TEXT + "🎛 **پنل مدیریت**\n👇 یکی از گزینه‌ها را انتخاب کنید:"
     return text, kb
 
 
@@ -310,7 +293,6 @@ def build_account_page(owner, uid, ctx=0):
         [_btn(str(owner), up._cb(owner, "noop", "", "", ctx), "g"), _btn("آیدی عددی", up._cb(owner, "noop", "", "", ctx), "b")],
         [_btn(uname, up._cb(owner, "noop", "", "", ctx), "g"), _btn("یوزرنیم", up._cb(owner, "noop", "", "", ctx), "b")],
         [_btn(sub_str, up._cb(owner, "noop", "", "", ctx), "g"), _btn("انقضا", up._cb(owner, "noop", "", "", ctx), "b")],
-        [_btn("🎛 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "b")],
         [_btn("🔙 بازگشت", up._cb(owner, "mn", "", "", ctx), "r")],
     ]
     return BANNER_TEXT + "👤 **حساب کاربری شما**\n\n👇 اطلاعات حساب:", kb
