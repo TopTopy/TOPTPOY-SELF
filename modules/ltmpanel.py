@@ -357,29 +357,22 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
 
     if page == 1:
         kb = [
-            [_btn("پروفایل", up._cb(owner, "noop", "", "", ctx), "b")],
-            [_btn("ساعت نام", up._cb(owner, "desc", "clock", "p1", ctx), "g"),
-             _btn("ساعت بیو", up._cb(owner, "desc", "bio_clock", "p1", ctx), "g"),
-             _btn("مخفی", up._cb(owner, "desc", "show", "p1", ctx), "g")],
-            [_btn("گفتگو", up._cb(owner, "noop", "", "", ctx), "b")],
-            [_btn("پاسخ خودکار", up._cb(owner, "desc", "autoreply", "p2", ctx), "g")],
-            [_btn("منشی", up._cb(owner, "desc", "secretary", "p2", ctx), "g")],
-            [_btn("سیستم", up._cb(owner, "noop", "", "", ctx), "r")],
-            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "r")],
-            [_btn("اطلاعات", up._cb(owner, "desc", "info", "p1", ctx), "b"),
-             _btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
+            [_btn("۱   چهره", up._cb(owner, "dk", "face", "", ctx), "g")],
+            [_btn("۲   حرف", up._cb(owner, "dk", "talk", "", ctx), "b")],
+            [_btn("۳   هسته", up._cb(owner, "dk", "core", "", ctx), "r")],
+            [_btn("۴   آرشیو", up._cb(owner, "sp", "2", "", ctx), "b")],
+            [_btn("خروج", up._cb(owner, "mn", "", "", ctx), "r")],
         ]
-        if total > 1:
-            kb.append([
-                _btn("بقیه قابلیت‌ها", up._cb(owner, "sp", "2", "", ctx), "b"),
-            ])
-        kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
         text = (
-            BANNER_TEXT
-            + "**مدیریت سلف**\n"
-            + "┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n"
-            + "سه بلوک: پروفایل، گفتگو، سیستم.\n"
-            + "بقیه قابلیت‌ها صفحه بعد است."
+            "▲\n"
+            "**SELF DECK**\n"
+            "╱────────────────╲\n"
+            "۱  چهره     اسم، ساعت، مخفی\n"
+            "۲  حرف      پاسخ و منشی\n"
+            "۳  هسته     تنظیم، اطلاعات\n"
+            "۴  آرشیو    بقیه قابلیت‌ها\n"
+            "╲────────────────╱\n"
+            + _expire_text(owner)
         )
         return text, kb
 
@@ -783,8 +776,42 @@ def _prefs_page(owner, uid, ctx, kind):
     return BANNER_TEXT + body, kb
 
 
+def build_deck(owner, uid, ctx, section):
+    """زیرصفحه عمودی دک؛ هر عمل یک ردیف تمام‌عرض."""
+    back = [[_btn("▲ دک", up._cb(owner, "sm", "", "", ctx), "r")]]
+    if section == "face":
+        kb = [
+            [_btn("ساعت روی نام", up._cb(owner, "desc", "clock", "p1", ctx), "g")],
+            [_btn("ساعت داخل بیو", up._cb(owner, "desc", "bio_clock", "p1", ctx), "g")],
+            [_btn("حالت مخفی", up._cb(owner, "desc", "show", "p1", ctx), "b")],
+        ] + back
+        text = "۱  **چهره**\nفقط چیزی که بقیه از پروفایل می‌بینند."
+        return text, kb
+    if section == "talk":
+        kb = [
+            [_btn("پاسخ خودکار", up._cb(owner, "desc", "autoreply", "p2", ctx), "b")],
+            [_btn("منشی", up._cb(owner, "desc", "secretary", "p2", ctx), "b")],
+        ] + back
+        text = "۲  **حرف**\nجواب‌هایی که خود سلف می‌دهد."
+        return text, kb
+    if section == "core":
+        kb = [
+            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "r")],
+            [_btn("اطلاعات حساب", up._cb(owner, "desc", "info", "p1", ctx), "b")],
+            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
+        ] + back
+        text = "۳  **هسته**\nتنظیم، مشخصات، زمان اشتراک."
+        return text, kb
+    return build_self_manager_menu(owner, uid, ctx, page=1)
+
+
 async def handle(ev, client, owner, uid, cmd, a, b, ctx):
     """دکمه‌های «اجرا»، روشن/خاموش‌های پنل جدید، لیست چت‌ها و ابزارها؛ بقیه به userpanel می‌رسه."""
+    if cmd == "dk":
+        text, kb = build_deck(owner, uid, ctx, a or "")
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
     # ── تنظیمات پیش‌فرض ماهی و یخچال ──
     if cmd == "ps":
         if a not in ("fish", "fridge"):
