@@ -186,6 +186,24 @@ FEATURES = {
                  "desc": "🐱 **پیشی / غذادادن**\n\nاز مسیر ماهی‌گیری با اکشن «غذا» استفاده کن.\nداخل چت بازی: پنل → ماهی → تنظیمات، یا دستور `/autofish feed`.",
                  "nav": [("⚙️ تنظیمات ماهی", "ps", "fish", ""), ("📋 چت‌ها", "ls", "f", "0")]},
 
+
+    # ── مرحله ۳: جوین، ابزار، اخبار ──
+    "joinqueue": {"page": "p2", "label": "جوین خودکار", "kind": "run",
+                  "short": "جوین لینک و صف با فاصله زمانی",
+                  "desc": "🔗 **جوین خودکار**\n\n`.جوین لینک` — جوین فوری\n`.جوین صف لینک1 لینک2`\n`.جوین شروع` · `.جوین توقف` · `.جوین لیست`\n`.جوین تاخیر 20` · `.جوین اتولینک روشن`"},
+    "rates": {"page": "p5", "label": "ارز و طلا", "kind": "run",
+              "short": "نرخ ارز و طلای جهانی",
+              "desc": "💱 **ارز و طلا**\n\nدستور: `.ارز` · `.طلا` · `.قیمت`"},
+    "crypto": {"page": "p5", "label": "کریپتو", "kind": "run",
+               "short": "قیمت BTC / ETH / TON و ...",
+               "desc": "🪙 **کریپتو**\n\nدستور: `.کریپتو`\nنمایش قیمت و تغییر ۲۴ساعته از CoinGecko."},
+    "translate": {"page": "p5", "label": "ترجمه", "kind": "run",
+                  "short": "ترجمه متن",
+                  "desc": "🌐 **ترجمه**\n\n`.ترجمه متن` یا ریپلای + `.ترجمه`\nمثال: `.ترجمه en سلام`"},
+    "news": {"page": "p5", "label": "اخبار", "kind": "run",
+             "short": "اخبار تکنولوژی و کریپتو",
+             "desc": "📰 **اخبار**\n\n`.اخبار` · `.اخبار کریپتو` · `.اخبار تکنولوژی`"},
+
     "welcome": {"page": "p4", "label": "خوش‌آمدگویی", "kind": "nav",
                 "short": "خوش‌آمد به عضو جدید گروه‌های انتخابی",
                 "desc": "👋 **خوش‌آمدگویی**\n\nبرای گروه‌های انتخابی، به هر عضو جدید پیام خوش‌آمد می‌دهد.\nمتن با دستور `.خوشامد` تنظیم می‌شود.",
@@ -247,11 +265,13 @@ SELF_PAGE1_EXTRA = []  # رزرو
 SELF_MENU_ORDER = [
     # صفحه ۲+: خودکار، بازی، امنیت، ابزار، ظاهر
     "stay_online", "react_chat", "react_channels", "read_all", "fake_action", "autodelete",
+    "joinqueue", "tabchi",
     "meow", "fish", "fridge", "catch", "autobat", "feed_cat",
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
     "anti_login", "first_comment", "enemy", "friend", "mute", "watch",
-    "tabchi", "welcome",
-    "calc", "weather", "stats", "story", "textmode", "fun_edit",
+    "welcome",
+    "calc", "weather", "rates", "crypto", "translate", "news", "stats", "story",
+    "textmode", "fun_edit",
 ]
 
 
@@ -1037,6 +1057,74 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
             "`.انیمیشن موج` · `.انیمیشن بار`\n"
             "یا: `.قلب` · `.رقص`"
         )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+
+    elif a == "joinqueue":
+        try:
+            from modules.joinqueue import get as jq_get
+            s = jq_get(uid)
+            q = s.get("queue") or []
+            body = (
+                f"• تعداد صف: `{len(q)}`\n"
+                f"• فاصله: `{s.get('delay', 15)}` ثانیه\n"
+                f"• اتولینک: `{'روشن' if s.get('auto_links') else 'خاموش'}`\n"
+                f"• اجرا: `{'در حال اجرا' if s.get('running') else 'متوقف'}`"
+            )
+        except Exception:
+            body = "برای مدیریت از دستورات `.جوین` استفاده کن."
+        text = BANNER_TEXT + "🔗 **جوین خودکار**\n\n" + body + (
+            "\n\n`.جوین لینک` · `.جوین صف ...` · `.جوین شروع`\n"
+            "`.جوین توقف` · `.جوین لیست` · `.جوین تاخیر 20`\n"
+            "`.جوین اتولینک روشن|خاموش`"
+        )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "tabchi":
+        try:
+            from modules.tabchi import get as tb_get
+            s = tb_get(uid)
+            targets = s.get("targets") or []
+            body = (
+                f"• گروه‌ها: `{len(targets)}`\n"
+                f"• تاخیر: `{s.get('delay', 8)}` ثانیه\n"
+                f"• وضعیت: `{'در حال ارسال' if s.get('running') else 'متوقف'}`"
+            )
+        except Exception:
+            body = "برای مدیریت از دستور `.تبچی` استفاده کن."
+        text = BANNER_TEXT + "📣 **تبچی**\n\n" + body + (
+            "\n\n`.تبچی افزودن` (داخل گروه)\n"
+            "`.تبچی لیست` · `.تبچی تاخیر 10`\n"
+            "`.تبچی ارسال متن بنر` · `.تبچی توقف`"
+        )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "rates":
+        text = BANNER_TEXT + "💱 **ارز و طلا**\n\nدستور را بفرست:\n`.ارز` · `.طلا` · `.قیمت`"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "crypto":
+        text = BANNER_TEXT + "🪙 **کریپتو**\n\nدستور: `.کریپتو`\nقیمت BTC، ETH، TON، TRX، BNB، SOL"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "translate":
+        text = BANNER_TEXT + "🌐 **ترجمه**\n\n`.ترجمه متن` یا ریپلای + `.ترجمه`\nمثال: `.ترجمه en سلام`"
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    elif a == "news":
+        text = BANNER_TEXT + "📰 **اخبار**\n\n`.اخبار` · `.اخبار کریپتو` · `.اخبار تکنولوژی`"
         kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
         await _edit(ev, text, kb)
         await ev.answer()

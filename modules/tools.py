@@ -8,7 +8,7 @@ from urllib.parse import quote
 
 from modules.utils import convert_persian_digits
 
-COMMANDS = (".ترجمه", ".آب‌وهوا", ".اب‌وهوا", ".هوا", ".ارز", ".طلا", ".قیمت")
+COMMANDS = (".ترجمه", ".آب‌وهوا", ".اب‌وهوا", ".هوا", ".ارز", ".طلا", ".قیمت", ".کریپتو", ".crypto")
 
 
 def is_tools_command(text: str) -> bool:
@@ -192,4 +192,37 @@ async def handle_command(event, client, uid: int, text: str):
         await status.edit("💱 **قیمت‌ها**\n" + "\n".join(lines))
         return
 
+
+    # ── کریپتو ──
+    if cmd in (".کریپتو", ".crypto"):
+        status = await event.respond("🪙 در حال دریافت قیمت کریپتو...")
+        # CoinGecko simple price API (no key)
+        ids = "bitcoin,ethereum,tether,toncoin,tron,binancecoin,solana"
+        data, err = await _http_get_json(
+            f"https://api.coingecko.com/api/v3/simple/price?ids={ids}&vs_currencies=usd&include_24hr_change=true"
+        )
+        if not data:
+            await status.edit(f"❌ کریپتو: {err or 'no data'}")
+            return
+        labels = {
+            "bitcoin": "BTC", "ethereum": "ETH", "tether": "USDT",
+            "toncoin": "TON", "tron": "TRX", "binancecoin": "BNB", "solana": "SOL",
+        }
+        lines = []
+        for cid, lab in labels.items():
+            row = data.get(cid) or {}
+            price = row.get("usd")
+            ch = row.get("usd_24h_change")
+            if price is None:
+                continue
+            arrow = "🟢" if (ch or 0) >= 0 else "🔴"
+            ch_s = f"{ch:+.2f}%" if ch is not None else "—"
+            lines.append(f"• **{lab}**: `${float(price):,.4g}`  {arrow} `{ch_s}`")
+        if not lines:
+            await status.edit("❌ داده‌ای دریافت نشد.")
+            return
+        await status.edit("🪙 **قیمت کریپتو** (CoinGecko)\n" + "\n".join(lines))
+        return
+
     await event.respond("⚠️ ابزار ناشناخته.")
+

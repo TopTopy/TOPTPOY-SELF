@@ -38,8 +38,8 @@ async def _animate(msg, frames, rounds=DEFAULT_ROUNDS, delay=0.45):
         await asyncio.sleep(delay)
 
 
-async def handle_command(event):
-    t = (event.raw_text or "").replace("\u200c", "").strip()
+async def handle_command(event, client=None, uid=None, text=None):
+    t = (text if text is not None else (event.raw_text or "")).replace("\u200c", "").strip()
     parts = t.split(None, 1)
     cmd = parts[0] if parts else ""
     arg = (parts[1] if len(parts) > 1 else "").strip().lower()

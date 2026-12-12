@@ -24,6 +24,7 @@ from modules.guard import attach as attach_guard, is_guard_command, handle_comma
 from modules.cleaner import is_cleaner_command, handle_command as cleaner_handle_command
 from modules.downloader import is_downloader_command, handle_command as downloader_handle_command
 from modules.tools import is_tools_command, handle_command as tools_handle_command
+from modules.news import is_news_command, handle_command as news_handle_command
 from modules.watch import attach as attach_watch, is_watch_command, handle_command as watch_handle_command
 from modules.joinqueue import is_join_command, handle_command as join_handle_command, attach as attach_join
 from modules.autodelete import attach as attach_autodelete, is_autodelete_command, handle_command as autodelete_handle_command
@@ -477,6 +478,7 @@ async def main():
             (is_cleaner_command, cleaner_handle_command, "cleaner"),
             (is_downloader_command, downloader_handle_command, "downloader"),
             (is_tools_command, tools_handle_command, "tools"),
+            (is_news_command, news_handle_command, "news"),
             (is_watch_command, watch_handle_command, "watch"),
             (is_join_command, join_handle_command, "join"),
             (is_autodelete_command, autodelete_handle_command, "autodelete"),
