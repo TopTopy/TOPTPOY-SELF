@@ -136,25 +136,43 @@ def ensure_environment_directories() -> None:
             pass
 
 def load_bot_config() -> dict:
-    """خواندن bot_config؛ مقادیر Railway/env روی فایل اولویت دارند."""
+    """خواندن bot_config: اول PostgreSQL، بعد فایل، بعد env."""
     ensure_environment_directories()
-    if not BOT_CONFIG_FILE.exists():
-        if EXAMPLE_BOT_CONFIG_FILE.exists():
-            template_text = EXAMPLE_BOT_CONFIG_FILE.read_text(encoding="utf-8")
-            BOT_CONFIG_FILE.write_text(template_text, encoding="utf-8")
-        else:
-            print(f"[!] Critical Error: Template file '{EXAMPLE_BOT_CONFIG_FILE}' is missing!")
-            sys.exit(1)
+    cfg = {}
+    # 1) DB
     try:
-        with open(BOT_CONFIG_FILE, "r", encoding="utf-8") as file_stream:
-            cfg = json.load(file_stream)
-        if not isinstance(cfg, dict):
-            cfg = {}
-    except Exception as config_err:
-        print(f"[!] Critical Error: Could not read '{BOT_CONFIG_FILE}': {config_err}")
-        sys.exit(1)
+        from cluster_db import get_db
+        rec = get_db().get("config", "bot_config", None)
+        if isinstance(rec, dict) and rec:
+            cfg = dict(rec)
+    except Exception as exc:
+        print(f"[!] load bot_config from DB: {type(exc).__name__}: {exc}")
 
-    # اولویت با متغیرهای محیطی (Railway)
+    # 2) فایل
+    if not cfg:
+        if not BOT_CONFIG_FILE.exists():
+            if EXAMPLE_BOT_CONFIG_FILE.exists():
+                template_text = EXAMPLE_BOT_CONFIG_FILE.read_text(encoding="utf-8")
+                BOT_CONFIG_FILE.write_text(template_text, encoding="utf-8")
+            else:
+                print(f"[!] Critical Error: Template file '{EXAMPLE_BOT_CONFIG_FILE}' is missing!")
+                sys.exit(1)
+        try:
+            with open(BOT_CONFIG_FILE, "r", encoding="utf-8") as file_stream:
+                cfg = json.load(file_stream)
+            if not isinstance(cfg, dict):
+                cfg = {}
+        except Exception as config_err:
+            print(f"[!] Critical Error: Could not read '{BOT_CONFIG_FILE}': {config_err}")
+            sys.exit(1)
+    else:
+        # همگام‌سازی فایل از DB
+        try:
+            _atomic_write_json(BOT_CONFIG_FILE, cfg)
+        except Exception:
+            pass
+
+    # اولویت با متغیرهای محیطی (Railway) برای اسرار
     env_token = (os.getenv("BOT_TOKEN") or os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
     if env_token:
         cfg["bot_token"] = env_token
@@ -224,6 +242,11 @@ def save_bot_config(config_payload: dict) -> None:
     if not isinstance(config_payload, dict):
         raise TypeError("bot_config باید یک شیء از نوع dict باشد.")
     _atomic_write_json(BOT_CONFIG_FILE, config_payload)
+    try:
+        from cluster_db import get_db
+        get_db().put("config", "bot_config", config_payload)
+    except Exception as exc:
+        print(f"[!] save bot_config to DB failed: {type(exc).__name__}: {exc}")
 
 
 _bot_data_lock = None

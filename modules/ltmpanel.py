@@ -43,111 +43,109 @@ LEGACY_PAGES = {"tl": "p1", "au": "p2", "gm": "p3", "sc": "p4", "ap": "p4"}
 #   nav   : دکمه‌های اضافه: (برچسب، cmd، a، b)
 FEATURES = {
     # ── صفحه ۱: عمومی ──
-    "ping": {"page": "p1", "label": "📡 پینگ", "kind": "run",
+    "ping": {"page": "p1", "label": "پینگ", "kind": "run",
              "short": "سرعت پاسخ تلگرام به حساب تو",
              "desc": "📡 **پینگ**\n\nسرعت پاسخ‌دهی سرورهای تلگرام به حساب تو را نشان می‌دهد. عدد بالا یعنی اینترنت کند است."},
-    "info": {"page": "p1", "label": "👤 اطلاعات", "kind": "run",
+    "info": {"page": "p1", "label": "اطلاعات", "kind": "run",
              "short": "اسم، یوزرنیم، آیدی و شماره‌ی حساب",
              "desc": "👤 **اطلاعات حساب**\n\nاسم، یوزرنیم، آیدی عددی و شماره‌ی حساب سلف‌بات را نشان می‌دهد."},
-    "calc": {"page": "p1", "label": "🧮 ماشین حساب", "kind": "run",
+    "calc": {"page": "p1", "label": "ماشین حساب", "kind": "run",
              "short": "حساب کردن عبارت‌های ریاضی",
              "desc": "🧮 **ماشین حساب**\n\nبا اجرا، ربات از تو عبارت ریاضی می‌خواهد و جواب را در پیوی ربات می‌فرستد.\nپشتیبانی: `+ - * / // % **` و پرانتز."},
-    "clock": {"page": "p1", "label": "⏰ ساعت نام", "kind": "toggle",
+    "clock": {"page": "p1", "label": "ساعت نام", "kind": "toggle",
               "short": "ساعت زنده کنار اسم پروفایل",
               "desc": "⏰ **ساعت در نام**\n\nساعت زنده را کنار نام پروفایلت نمایش می‌دهد.",
-              "nav": [("🔤 فونت ساعت", "cf", "", "")]},
-    "bio_clock": {"page": "p1", "label": "📝 ساعت بایو", "kind": "toggle",
+              "nav": [("فونت ساعت", "cf", "", "")]},
+    "bio_clock": {"page": "p1", "label": "ساعت بیو", "kind": "toggle",
                   "short": "ساعت زنده داخل بیو",
-                  "desc": "📝 **ساعت بایو**\n\nساعت زنده را داخل بیوی پروفایلت می‌نویسد و هر چند دقیقه به‌روز می‌کند."},
-    "show": {"page": "p1", "label": "👁 حالت مخفی", "kind": "toggle",
+                  "desc": "**ساعت بیو**\n\nساعت زنده را داخل بیوی پروفایلت می‌نویسد.\nاز دکمه فونت برای تغییر فونت استفاده کن.",
+                  "nav": [("فونت ساعت", "cf", "", "")]},
+    "show": {"page": "p1", "label": "حالت مخفی", "kind": "toggle",
              "short": "پاسخ دستورها را پنهان و پیام دستور را پاک می‌کند",
              "desc": "👁 **حالت مخفی**\n\nوقتی روشن است، ربات به دستورهای تو جواب نمی‌دهد و پیام دستور را سریع پاک می‌کند تا ادمین‌ها متوجه نشوند."},
-    "reset": {"page": "p1", "label": "♻️ بازنشانی", "kind": "nav",
+    "reset": {"page": "p1", "label": "بازنشانی", "kind": "nav",
               "short": "برگرداندن همه‌ی تنظیمات به حالت اول",
               "desc": "♻️ **بازنشانی تنظیمات**\n\nهمه‌ی تنظیمات و قابلیت‌های روشن این حساب به حالت اولیه برمی‌گردد. قبل از تایید، از تو پرسیده می‌شود.",
               "nav": [("♻️ بازنشانی تنظیمات", "rs", "", "")]},
 
     # ── صفحه ۲: خودکار ──
-    "autoreply": {"page": "p2", "label": "💬 پاسخ خودکار", "kind": "toggle",
+    "autoreply": {"page": "p2", "label": "پاسخ خودکار", "kind": "toggle",
                   "short": "جواب خودکار به کلمات کلیدی در پیوی",
                   "desc": "💬 **پاسخ خودکار**\n\nوقتی کسی در پیوی کلمه‌ی کلیدی بفرستد، ربات جواب از پیش تعیین‌شده می‌دهد.\nقوانین با دستور `.پاسخ` ساخته می‌شوند."},
-    "self_repeat": {"page": "p2", "label": "🔁 تکرار پیام در چت", "kind": "nav",
-                    "short": "ارسال متن دلخواه با فاصله‌ی زمانی مشخص",
-                    "desc": "🔁 **تکرار پیام در همین چت**\n\nبرای نمونه `.سلف 10 جیک` را بفرست تا متن «جیک» هر ۱۰ دقیقه در همین چت ارسال شود. متن و فاصله قابل تغییرند.\n\nبرای توقف در همان چت: `.سلف خاموش`\nحداقل فاصله ۱۰ دقیقه است و با خاموش‌شدن برنامه، ارسال‌ها متوقف می‌شوند تا دوباره اجرا شود."},
-    "secretary": {"page": "p2", "label": "🧑‍💼 منشی", "kind": "toggle",
+    "secretary": {"page": "p2", "label": "منشی", "kind": "toggle",
                   "short": "جواب خودکار پیوی وقتی آنلاین نیستی",
                   "desc": "🧑‍💼 **منشی**\n\nبه پیوی‌ها با متن منشی جواب می‌دهد؛ برای هر نفر حداکثر هر ۶ ساعت یک‌بار.\nمتن و ساعت کاری با دستور `.منشی` تنظیم می‌شود."},
-    "stay_online": {"page": "p2", "label": "🟢 آنلاین ماندن", "kind": "toggle",
+    "stay_online": {"page": "p2", "label": "آنلاین ماندن", "kind": "toggle",
                     "short": "همیشه آنلاین دیده شدن",
                     "desc": "🟢 **آنلاین ماندن**\n\nهر ۱۲۰ ثانیه یک سیگنال می‌فرستد تا اکانت همیشه آنلاین دیده شود.\n\n⚠️ در نسخه کم‌مصرف پیش‌فرض غیرفعاله؛ برای روشن شدن قبل از اجرا `export ENABLE_BG_LOOPS=1` بزن."},
-    "react_chat": {"page": "p2", "label": "😊 واکنش پیوی", "kind": "toggle",
+    "react_chat": {"page": "p2", "label": "واکنش پیوی", "kind": "toggle",
                    "short": "واکنش خودکار به پیام‌های پیوی",
                    "desc": "😊 **واکنش پیوی**\n\nبه پیام‌های پیوی، ایموجی تعیین‌شده را واکنش می‌گذارد.\nایموجی با دستور `.واکنش` تنظیم می‌شود."},
-    "react_channels": {"page": "p2", "label": "📢 واکنش کانال", "kind": "nav",
+    "react_channels": {"page": "p2", "label": "واکنش کانال", "kind": "nav",
                        "short": "واکنش خودکار به پست‌های کانال‌های انتخابی",
                        "desc": "📢 **واکنش کانال**\n\nکانال‌هایی که انتخاب کنی، برای هر پست جدید واکنش خودکار می‌گیرند.",
                        "nav": [("📋 انتخاب کانال‌ها", "ls", "x", "0")]},
-    "read_all": {"page": "p2", "label": "📖 خواندن همه", "kind": "nav",
+    "read_all": {"page": "p2", "label": "خواندن همه", "kind": "nav",
                  "short": "علامت‌زدن همه‌ی چت‌ها به‌عنوان خوانده‌شده",
                  "desc": "📖 **خواندن همه**\n\nهمه‌ی چت‌ها را یک‌جا به‌عنوان خوانده‌شده علامت می‌زند.",
                  "nav": [("📖 خواندن همه‌ی چت‌ها", "rd", "", "")]},
-    "fake_action": {"page": "p2", "label": "🎭 فیک اکشن", "kind": "nav",
+    "fake_action": {"page": "p2", "label": "فیک اکشن", "kind": "nav",
                     "short": "نمایش تایپ، ضبط ویس یا بازی ساختگی",
                     "desc": "🎭 **فیک اکشن**\n\nیک وضعیت ساختگی (تایپ، ویس، ویدیو، عکس، بازی) در چت نشان می‌دهد.\nفقط داخل چت کار می‌کند؛ پنل را از همان چت باز کن.",
                     "nav": [("🎭 شروع فیک اکشن", "in", "act", "")]},
 
     # ── صفحه ۳: بازی ──
-    "meow": {"page": "p3", "label": "🐱 میو", "kind": "toggle", "chat": True,
+    "meow": {"page": "p3", "label": "میو", "kind": "toggle", "chat": True,
              "short": "ارسال خودکار کلمات میویی",
              "desc": "🐱 **میو خودکار**\n\nکلمات میویی را در این چت می‌فرستد و زمان کولداون را از پاسخ ربات تشخیص می‌دهد.\nبرای چند چت، از «📋 چت‌ها» استفاده کن.",
              "nav": [("📋 چت‌ها", "ls", "m", "0")]},
-    "fish": {"page": "p3", "label": "🐟 ماهی", "kind": "toggle", "chat": True,
+    "fish": {"page": "p3", "label": "ماهی", "kind": "toggle", "chat": True,
              "short": "ماهی‌گیری خودکار طبق تنظیم غذا/فروش/یخچال",
              "desc": "🐟 **ماهی‌گیری خودکار**\n\nدر این چت ماهی‌گیری می‌کند و طبق تنظیم (غذا، فروش یا یخچال) دکمه‌های ربات را می‌زند.\nبرای چند چت، از «📋 چت‌ها» استفاده کن.",
              "nav": [("📋 چت‌ها", "ls", "f", "0"), ("⚙️ تنظیمات ماهی", "ps", "fish", "")]},
-    "fridge": {"page": "p3", "label": "🧊 یخچال", "kind": "nav",
+    "fridge": {"page": "p3", "label": "یخچال", "kind": "nav",
                "short": "پختن ماهی خام و فروش یا غذادادن",
                "desc": "🧊 **یخچال خودکار**\n\nماهی‌های خام را می‌پزد و بعد می‌فروشد یا به پیشی می‌دهد. اگر یخچال خالی شود، خودش می‌خوابد.\nچت‌های فعال را از دکمه‌ی زیر انتخاب کن.",
                "nav": [("📋 چت‌ها", "ls", "r", "0"), ("⚙️ تنظیمات یخچال", "ps", "fridge", "")]},
-    "catch": {"page": "p3", "label": "🐈 نجات گربه", "kind": "toggle", "chat": True,
+    "catch": {"page": "p3", "label": "نجات گربه", "kind": "toggle", "chat": True,
               "short": "نجات خودکار گربه‌ی خیابونی",
               "desc": "🐈 **نجات خودکار گربه**\n\nبه محض ظاهر شدن گربه‌ی خیابونی در این چت، دکمه‌ی نجات را می‌زند.\nتاخیر و تعداد کلیک با `/autocatch` تنظیم می‌شود.",
               "nav": [("📋 چت‌ها", "ls", "c", "0")]},
-    "autobat": {"page": "p3", "label": "🦇 شکار خفاش", "kind": "toggle", "chat": True,
+    "autobat": {"page": "p3", "label": "شکار خفاش", "kind": "toggle", "chat": True,
                 "short": "تشخیص کد خفاش و ارسال ایموجی درست",
                 "desc": "🦇 **شکار خودکار خفاش**\n\nپیام خفاش را در همین چت تشخیص می‌دهد و ایموجی متناظر را با تأخیر انتخاب‌شده می‌فرستد.\nتنظیم تأخیر: `/autobat delay 2`\nراهنمای کامل: `/autobat`.",
                 "nav": [("📋 چت‌ها", "ls", "b", "0")]},
 
 
     # ── صفحه ۴: امنیت و ظاهر ──
-    "anti_delete": {"page": "p4", "label": "🗑 ضد حذف", "kind": "toggle",
+    "anti_delete": {"page": "p4", "label": "ضد حذف", "kind": "toggle",
                     "short": "پیام حذف‌شده‌ی پیوی را در Saved نگه می‌دارد",
                     "desc": "🗑 **ضد حذف**\n\nاگر کسی در پیوی پیامی را حذف کند، نسخه‌ی آن در Saved Messages ذخیره می‌شود."},
-    "anti_edit": {"page": "p4", "label": "✏️ ضد ویرایش", "kind": "toggle",
+    "anti_edit": {"page": "p4", "label": "ضد ویرایش", "kind": "toggle",
                   "short": "متن قبل از ویرایش پیام را نگه می‌دارد",
                   "desc": "✏️ **ضد ویرایش**\n\nمتن قبلی پیام‌های ویرایش‌شده‌ی طرف مقابل را ذخیره می‌کند."},
-    "pm_lock": {"page": "p4", "label": "🔒 قفل پیوی", "kind": "toggle",
+    "pm_lock": {"page": "p4", "label": "قفل پیوی", "kind": "toggle",
                 "short": "پیام ناشناس‌ها را برای خودت حذف می‌کند",
                 "desc": "🔒 **قفل پیوی**\n\nپیام افرادی که مخاطب تو نیستند، برای خودت حذف می‌شود.\nدوست‌ها معاف‌اند (`.دوست`)."},
-    "word_filter": {"page": "p4", "label": "🚫 فیلتر کلمات", "kind": "toggle",
+    "word_filter": {"page": "p4", "label": "فیلتر کلمات", "kind": "toggle",
                     "short": "حذف پیام‌های پیوی حاوی کلمات سیاه",
                     "desc": "🚫 **فیلتر کلمات**\n\nپیام‌های پیوی که شامل کلمات سیاه باشند برای خودت حذف می‌شوند.\nمدیریت: `.فیلتر افزودن کلمه` / `.فیلتر حذف` / `.فیلتر لیست`"},
-    "force_join": {"page": "p4", "label": "📣 عضویت اجباری", "kind": "toggle",
+    "force_join": {"page": "p4", "label": "عضویت اجباری", "kind": "toggle",
                    "short": "قبل از پاسخ در پیوی، جوین کانال‌ها چک می‌شود",
                    "desc": "📣 **عضویت اجباری**\n\nاگر طرف مقابل عضو کانال‌های اجباری نباشد، به‌جای منشی پیام جوین می‌گیرد.\nمدیریت: `.عضویت افزودن @channel` / `.عضویت لیست`\nمتن: `.عضویت متن ...`"},
-    "anti_login": {"page": "p4", "label": "🔐 آنتی‌لاگین", "kind": "toggle",
+    "anti_login": {"page": "p4", "label": "آنتی‌لاگین", "kind": "toggle",
                    "short": "کد ورود را به Saved می‌فرستد و نشست‌های جدید را قطع می‌کند",
                    "desc": "🔐 **آنتی‌لاگین**\n\nپیام کد ورود تلگرام (از 777000) را به Saved فوروارد می‌کند و نشست‌های دیگر را قطع می‌کند.\n\n⚠️ فقط در صورت نیاز روشن کن."},
-    "first_comment": {"page": "p2", "label": "💬 کامنت اول", "kind": "toggle",
+    "first_comment": {"page": "p2", "label": "کامنت اول", "kind": "toggle",
                       "short": "کامنت خودکار زیر پست کانال‌های انتخابی",
                       "desc": "💬 **کامنت اول**\n\nزیر پست‌های جدید کانال‌های انتخابی، متن تنظیم‌شده را کامنت می‌کند.\nافزودن کانال: داخل کانال `.کامنتاول افزودن`\nمتن: `.کامنتاول متن 🔥`"},
-    "textmode": {"page": "p2", "label": "✍️ حالت متن", "kind": "nav",
+    "textmode": {"page": "p2", "label": "حالت متن", "kind": "nav",
                  "short": "بولد/ایتالیک/اسپویلر روی پیام‌های خروجی",
                  "desc": "✍️ **حالت متن**\n\nپیام‌های خروجی را با استایل انتخابی فرمت می‌کند.\n`.حالت بولد` · `.حالت ایتالیک` · `.حالت اسپویلر` · `.حالت مونو` · `.حالت کد`\nخاموش: `.حالت خاموش`\nیک‌باره: `.بولد سلام` یا ریپلای + `.بولد`"},
-    "tabchi": {"page": "p2", "label": "📣 تبچی", "kind": "nav",
+    "tabchi": {"page": "p2", "label": "تبچی", "kind": "nav",
                "short": "ارسال همگانی بنر به گروه‌های انتخابی",
                "desc": "📣 **تبچی ساده**\n\n`.تبچی افزودن` داخل گروه · `.تبچی لیست`\n`.تبچی تاخیر 10` · `.تبچی ارسال متن بنر`\n`.تبچی توقف` · `.تبچی وضعیت`"},
-    "welcome": {"page": "p4", "label": "👋 خوش‌آمدگویی", "kind": "nav",
+    "welcome": {"page": "p4", "label": "خوش‌آمدگویی", "kind": "nav",
                 "short": "خوش‌آمد به عضو جدید گروه‌های انتخابی",
                 "desc": "👋 **خوش‌آمدگویی**\n\nبرای گروه‌های انتخابی، به هر عضو جدید پیام خوش‌آمد می‌دهد.\nمتن با دستور `.خوشامد` تنظیم می‌شود.",
                 "nav": [("📋 انتخاب گروه‌ها", "ls", "w", "0")]},
@@ -190,77 +188,127 @@ def _is_on(uid: int, ctx: int, feat: str) -> bool:
 
 def build_main(owner, uid, ctx=0):
     kb = [
-        [_btn("👤 حساب کاربری", up._cb(owner, "acc", "", "", ctx), "b"),
-         _btn("🎛 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "b")],
-        [_btn("❌ بستن پنل", up._cb(owner, "cl", "", "", ctx), "r")],
+        [_btn("حساب کاربری", up._cb(owner, "acc", "", "", ctx), "b"),
+         _btn("مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "b")],
+        [_btn("بستن پنل", up._cb(owner, "cl", "", "", ctx), "r")],
     ]
-    text = BANNER_TEXT + "🎛 **پنل مدیریت**\n👇 یکی از گزینه‌ها را انتخاب کنید:"
+    text = BANNER_TEXT + "**پنل مدیریت**\nیکی از گزینه‌ها را انتخاب کنید:"
     return text, kb
 
 
-SELF_ITEMS_PER_PAGE = 10
+SELF_ITEMS_PER_PAGE = 8
 
-# ترتیب تخت قابلیت‌ها روی پنل مدیریت سلف (مثل پنل صفحه‌ای)
+# صفحه ۱ چیدمان اختصاصی؛ بقیه قابلیت‌ها از صفحه ۲ به بعد
+SELF_PAGE1_EXTRA = []  # رزرو
 SELF_MENU_ORDER = [
-    "ping", "info", "calc", "clock", "bio_clock",
-    "show", "reset", "autoreply", "self_repeat", "secretary",
-    "stay_online", "react_chat", "react_channels", "read_all", "fake_action",
+    # صفحه ۲+
+    "calc", "stay_online", "react_chat", "react_channels", "read_all", "fake_action",
     "meow", "fish", "fridge", "catch", "autobat",
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
     "anti_login", "first_comment", "textmode", "tabchi", "welcome",
 ]
 
 
+def _expire_text(owner) -> str:
+    try:
+        with open("bot_data.json", encoding="utf-8") as f:
+            data = json.load(f)
+        exp = data.get("users", {}).get(str(owner), {}).get("subscription_expire", 0)
+        if exp == -1:
+            return "انقضا: دائمی"
+        import time as _t
+        if exp and exp > _t.time():
+            rem = exp - _t.time()
+            return f"انقضا: {int(rem // 86400)} روز و {int((rem % 86400) // 3600)} ساعت"
+        return "انقضا: منقضی"
+    except Exception:
+        return "انقضا: نامشخص"
+
+
 def _self_total_pages() -> int:
     import math
-    return max(1, math.ceil(len(SELF_MENU_ORDER) / SELF_ITEMS_PER_PAGE))
+    # صفحه ۱ اختصاصی + صفحات باقی‌مانده از SELF_MENU_ORDER
+    rest = max(1, math.ceil(len(SELF_MENU_ORDER) / SELF_ITEMS_PER_PAGE)) if SELF_MENU_ORDER else 0
+    return 1 + rest
+
+
+def build_self_settings_menu(owner, uid, ctx=0):
+    """زیرمنوی تنظیمات سلف: بازنشانی و پینگ."""
+    kb = [
+        [_btn("بازنشانی", up._cb(owner, "desc", "reset", "p1", ctx), "r"),
+         _btn("پینگ", up._cb(owner, "desc", "ping", "p1", ctx), "b")],
+        [_btn("بازگشت", up._cb(owner, "sm", "", "", ctx), "r")],
+    ]
+    text = BANNER_TEXT + "**تنظیمات سلف**\n\nبازنشانی همه تنظیمات یا تست پینگ."
+    return text, kb
 
 
 def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
-    """پنل تخت صفحه‌ای — ۱۰ دکمه در هر صفحه، دو تا در هر ردیف، با قبلی/بعدی."""
-    total = _self_total_pages()
+    """صفحه ۱ چیدمان درخواستی؛ صفحه ۲+ لیست بقیه قابلیت‌ها بدون ایموجی."""
     try:
         page = int(page)
     except Exception:
         page = 1
+    total = _self_total_pages()
     if page < 1:
         page = 1
     if page > total:
         page = total
 
-    start = (page - 1) * SELF_ITEMS_PER_PAGE
-    chunk = SELF_MENU_ORDER[start:start + SELF_ITEMS_PER_PAGE]
+    if page == 1:
+        kb = [
+            # ردیف ۱
+            [_btn("ساعت نام", up._cb(owner, "desc", "clock", "p1", ctx), "b"),
+             _btn("ساعت بیو", up._cb(owner, "desc", "bio_clock", "p1", ctx), "b")],
+            # ردیف ۲ — دکمه بزرگ
+            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "g")],
+            # ردیف ۳
+            [_btn("پاسخ خودکار", up._cb(owner, "desc", "autoreply", "p2", ctx), "b"),
+             _btn("حالت مخفی", up._cb(owner, "desc", "show", "p1", ctx), "b")],
+            # ردیف ۴ — فقط نمایش انقضا
+            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
+            # ردیف ۵
+            [_btn("منشی", up._cb(owner, "desc", "secretary", "p2", ctx), "b"),
+             _btn("اطلاعات", up._cb(owner, "desc", "info", "p1", ctx), "b")],
+        ]
+        if total > 1:
+            kb.append([
+                _btn("قبلی", up._cb(owner, "sp", str(total), "", ctx), "b"),
+                _btn(f"1/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
+                _btn("بعدی", up._cb(owner, "sp", "2", "", ctx), "b"),
+            ])
+        kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
+        text = BANNER_TEXT + "**مدیریت سلف**\nیکی را انتخاب کن:"
+        return text, kb
 
+    # صفحات بعدی
+    rest_page = page - 1  # 1-based index into SELF_MENU_ORDER pages
+    start = (rest_page - 1) * SELF_ITEMS_PER_PAGE
+    chunk = SELF_MENU_ORDER[start:start + SELF_ITEMS_PER_PAGE]
     kb = []
     row = []
     for fid in chunk:
         f = FEATURES.get(fid)
         if not f:
             continue
-        # b = صفحه مبدا برای دکمه بازگشت داخل توضیح قابلیت
         src_page = f.get("page", "p1")
-        row.append(_btn(f["label"], up._cb(owner, "desc", fid, src_page, ctx), "g"))
+        label = re.sub(r'^[^\w؀-ۿ]+', '', f.get("label", fid)).strip() or fid
+        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), "g"))
         if len(row) == 2:
             kb.append(row)
             row = []
     if row:
         kb.append(row)
 
-    prev_p = total if page == 1 else page - 1
-    next_p = 1 if page == total else page + 1
+    prev_p = page - 1 if page > 1 else total
+    next_p = page + 1 if page < total else 1
     kb.append([
         _btn("قبلی", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
-        _btn(f"• {page}/{total} •", up._cb(owner, "noop", "", "", ctx), "b"),
+        _btn(f"{page}/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
         _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
     ])
-    kb.append([_btn("🔙 منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
-
-    text = (
-        BANNER_TEXT
-        + "🎛 **مدیریت سلف‌بات**\n"
-        + f"📄 صفحه {page} از {total}\n"
-        + "👇 یکی از قابلیت‌ها را انتخاب کن:"
-    )
+    kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
+    text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه {page} از {total}"
     return text, kb
 
 
