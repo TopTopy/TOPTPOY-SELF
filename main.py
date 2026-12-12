@@ -1,218 +1,485 @@
-"""
-NEXUS SELF — entrypoint.
-
-ROLE=single (default): owner selfbot + web dashboard
-ROLE=main:             owner/management process + assignment (no hosted pool)
-ROLE=node:             NodeRunner loads assigned StringSessions (NODE_ID required)
-"""
-from __future__ import annotations
-
-import asyncio
-import logging
 import os
-import signal
 import sys
-from typing import Optional
+import json
+import asyncio
+from telethon import TelegramClient, events
+from telethon.errors import RPCError
 
-import uvicorn
+from modules.panel import panel_command, panel_callback
+from modules.autocatch import autocatch_command, handle_autocatch_trigger, get_catch_cfg
+from modules.autobat import autobat_command, handle_autobat_trigger, handle_manual_bat, get_bat_cfg
+from modules.automeow import automeow_command, resume_automeow_tasks, get_meow_config, get_chat_meow_mode, process_schedule_event
+from modules.autofish import autofish_command, resume_autofish_tasks, get_fish_cfg, get_chat_fish_mode, process_fish_schedule_event
+from modules.autofridge import autofridge_command, resume_autofridge_tasks, get_fridge_cfg, get_chat_fridge_mode, process_fridge_schedule_event
+from modules.show import show_command, get_show_mode
+from modules.sched import sched_command
+from modules.self_repeat import handle_self_repeat_command, resume_self_repeat
+from modules.alias import alias_command, resolve_alias
+from modules.info import info_command
+from modules.proxy import get_proxy_kwargs
+from modules.extras import attach as attach_extras, is_extras_command, handle_command as extras_handle_command, resume_extras
+from modules.textmode import attach as attach_textmode, is_textmode_command, handle_command as textmode_handle_command
+from modules.tabchi import is_tabchi_command, handle_command as tabchi_handle_command
+from modules.guard import attach as attach_guard, is_guard_command, handle_command as guard_handle_command
+from modules.cleaner import is_cleaner_command, handle_command as cleaner_handle_command
+from modules.downloader import is_downloader_command, handle_command as downloader_handle_command
+from modules.tools import is_tools_command, handle_command as tools_handle_command
+from modules.watch import attach as attach_watch, is_watch_command, handle_command as watch_handle_command
+from modules.joinqueue import is_join_command, handle_command as join_handle_command, attach as attach_join
+from modules.autodelete import attach as attach_autodelete, is_autodelete_command, handle_command as autodelete_handle_command
+from modules.backup import is_backup_command, handle_command as backup_handle_command
 
-import core.logbuffer as logbuffer
-from config import config
-from core import __version__
-from core.bot import Bot, SessionNotAuthorized
-from core.database import Database
-from core.node_runner import NodeRunner
-from core.hosting_bot import HostingBot
-from core.web import create_app
-
-BANNER = r"""
-    _   __  _____  ___  ___  ___
-   / | / / / __/ |/ / |/ / / _ \
-  /  |/ / / _/  /    / /_/ // , /
- /_/|/_/ /___/ /_/|_/\____//_/|_|   v{version}
-"""
-
-
-def setup_logging() -> None:
-    level = getattr(logging, config.log_level, logging.INFO)
-    root = logging.getLogger()
-    root.setLevel(level)
-    for handler in list(root.handlers):
-        root.removeHandler(handler)
-    stream = logging.StreamHandler(sys.stdout)
-    stream.setFormatter(
-        logging.Formatter("%(asctime)s | %(levelname)-7s | %(name)-18s | %(message)s", "%H:%M:%S")
-    )
-    root.addHandler(stream)
-    logbuffer.install(level)
-
-    for noisy in ("telethon", "httpx", "uvicorn.access", "asyncio"):
-        logging.getLogger(noisy).setLevel(logging.WARNING)
+# configuration filenames
+CONFIG_FILE = "config.json"
+EXAMPLE_CONFIG_FILE = "config.example.json"
 
 
-log = logging.getLogger("nexus")
+# ═══════════════════════════════════════════════════════════════════════════
+# 🆕 دیکشنری ترجمه دستورات فارسی به انگلیسی
+# ═══════════════════════════════════════════════════════════════════════════
+PERSIAN_COMMANDS = {
+    # میو
+    ".میو خودکار روشن": "/automeow instant",
+    ".میو خودکار خاموش": "/automeow off",
+    ".میو زمان‌دار": "/automeow schedule 30",
+    ".میو روشن": "/automeow instant",
+    ".میو خاموش": "/automeow off",
+
+    # ماهی
+    ".ماهی خودکار روشن": "/autofish sell instant",
+    ".ماهی خودکار خاموش": "/autofish off",
+    ".ماهی فروش": "/autofish sell instant",
+    ".ماهی پیشی": "/autofish feed instant",
+    ".ماهی یخچال": "/autofish fridge instant",
+    ".ماهی فروش زمان‌دار": "/autofish sell schedule",
+    ".ماهی پیشی زمان‌دار": "/autofish feed schedule",
+    ".ماهی یخچال زمان‌دار": "/autofish fridge schedule",
+
+    # نجات
+    ".نجات پیشی روشن": "/autocatch on",
+    ".نجات پیشی خاموش": "/autocatch off",
+    ".نجات روشن": "/autocatch on",
+    ".نجات خاموش": "/autocatch off",
+
+    # یخچال
+    ".یخچال خودکار روشن": "/autofridge sell instant",
+    ".یخچال خودکار خاموش": "/autofridge off",
+    ".یخچال روشن": "/autofridge sell instant",
+    ".یخچال خاموش": "/autofridge off",
+    ".یخچال فروش": "/autofridge sell instant",
+    ".یخچال پیشی": "/autofridge feed instant",
+
+    # حالت مخفی
+    ".حالت مخفی": "/show off",
+    ".مخفی": "/show off",
+    ".نمایش": "/show on",
+
+    # زمان‌بندی
+    ".زمان‌بندی": "/sched",
+
+    # میانبر
+    ".میانبر": "/alias",
+
+    # وضعیت و راهنما
+    ".وضعیت": "/status",
+    ".راهنما": "/help",
+    ".کمک": "/help",
+}
 
 
-def _role() -> str:
-    return (os.getenv("ROLE") or "single").strip().lower()
-
-
-def _node_id() -> Optional[int]:
-    raw = os.getenv("NODE_ID")
-    if not raw:
-        return None
+def _write_json_atomic(path: str, payload: dict) -> None:
+    """ذخیره‌ی امن JSON؛ فایل اصلی فقط بعد از نوشتن کامل جایگزین می‌شود."""
+    tmp_path = f"{path}.tmp"
     try:
-        return int(raw)
-    except ValueError:
-        return None
-
-
-async def db_watchdog(db: Database, bootstrap, stopping: asyncio.Event) -> None:
-    while not db.connected and not stopping.is_set():
+        with open(tmp_path, "w", encoding="utf-8") as file_stream:
+            json.dump(payload, file_stream, indent=2, ensure_ascii=False)
+            file_stream.flush()
+            os.fsync(file_stream.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
         try:
-            await db.connect(retries=1)
-            await bootstrap()
-            return
-        except Exception as exc:  # noqa: BLE001
-            log.error("database unavailable: %s — retrying in 15s", exc)
-            await asyncio.sleep(15)
-
-
-async def amain() -> int:
-    setup_logging()
-    role = _role()
-    nid = _node_id()
-    log.info(BANNER.format(version=__version__))
-    log.info("role=%s node_id=%s", role, nid)
-
-    problems = config.validate()
-    for problem in problems:
-        log.warning("config: %s", problem)
-
-    db = Database(config.database_url, config.db_pool_min, config.db_pool_max)
-    bot = Bot(config, db)
-    runner: Optional[NodeRunner] = None
-    hosting: Optional[HostingBot] = None
-    stopping = asyncio.Event()
-
-    async def bootstrap() -> None:
-        # Node-only workers do not need the owner selfbot session
-        if role == "node":
-            return
-        if bot.me is not None:
-            return
-        try:
-            await bot.start()
-        except SessionNotAuthorized as exc:
-            log.warning("no active session (%s)", exc)
-            log.warning("→ open the dashboard and connect the account: /login/session")
-        except Exception:  # noqa: BLE001
-            log.exception("bot failed to start")
-
-    app = create_app(bot, config, bootstrap)
-    # expose runner snapshot for dashboard
-    app.state.node_runner = None  # type: ignore[attr-defined]
-    app.state.role = role  # type: ignore[attr-defined]
-    app.state.node_id = nid  # type: ignore[attr-defined]
-
-    server = uvicorn.Server(
-        uvicorn.Config(
-            app,
-            host="0.0.0.0",
-            port=config.port,
-            log_level="warning",
-            access_log=False,
-            timeout_keep_alive=15,
-        )
-    )
-    server.install_signal_handlers = lambda: None  # type: ignore[assignment]
-
-    web_task = asyncio.create_task(server.serve(), name="nexus-web")
-    log.info("dashboard listening on :%s", config.port)
-
-    async def main_cluster_loop() -> None:
-        from core import cluster as cluster_mod
-        while not stopping.is_set():
-            try:
-                if db.connected:
-                    await cluster_mod.ensure_cluster_tables(db)
-                    n = await cluster_mod.assign_pending(db)
-                    m = await cluster_mod.failover(db)
-                    if n or m:
-                        log.info("cluster loop: assigned=%s failover=%s", n, m)
-            except Exception as exc:  # noqa: BLE001
-                log.warning("cluster loop: %s", exc)
-            try:
-                await asyncio.wait_for(stopping.wait(), timeout=20)
-            except asyncio.TimeoutError:
-                pass
-
-    if config.has_db:
-        try:
-            await db.connect(retries=5, delay=3)
-            await bootstrap()
-            if role == "node":
-                if nid is None:
-                    log.error("ROLE=node requires NODE_ID — prefer: python node.py")
-                elif not config.api_id or not config.api_hash:
-                    log.error("API_ID/API_HASH required for node runner")
-                else:
-                    runner = NodeRunner(config.api_id, config.api_hash, db, nid)
-                    await runner.start()
-                    app.state.node_runner = runner  # type: ignore[attr-defined]
-            elif role in {"main", "single"}:
-                asyncio.create_task(main_cluster_loop(), name="cluster-loop")
-                if config.bot_token and config.api_id and config.api_hash:
-                    try:
-                        hosting = HostingBot(
-                            config.api_id, config.api_hash, config.bot_token, db
-                        )
-                        await hosting.start()
-                        app.state.hosting_bot = hosting  # type: ignore[attr-defined]
-                        log.info("management bot (OTP login / panelbot) started")
-                    except Exception as exc:  # noqa: BLE001
-                        log.error("hosting bot failed: %s", exc)
-                if nid is not None and config.api_id and config.api_hash:
-                    runner = NodeRunner(config.api_id, config.api_hash, db, nid)
-                    await runner.start()
-                    app.state.node_runner = runner  # type: ignore[attr-defined]
-        except Exception as exc:  # noqa: BLE001
-            log.error("initial database connection failed: %s", exc)
-            asyncio.create_task(db_watchdog(db, bootstrap, stopping))
-    else:
-        log.error("DATABASE_URL is not set — the dashboard runs, the bot cannot persist anything")
-
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        try:
-            loop.add_signal_handler(sig, stopping.set)
-        except NotImplementedError:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
             pass
+        raise
 
-    log.info("ready ✓  dashboard: http://0.0.0.0:%s  role=%s", config.port, role)
-    await stopping.wait()
 
-    log.info("shutting down…")
-    server.should_exit = True
+def read_config():
+    # اگر تنظیمات ربات واسطه معتبر باشد، حالت مولتی‌سشن فعال می‌شود.
+    # خرابی config.json نباید باعث جایگزینی بی‌صدای آن و از دست رفتن تنظیمات شود.
+    bot_config_path = "bot_config.json"
+    if os.path.exists(bot_config_path):
+        try:
+            with open(bot_config_path, "r", encoding="utf-8") as bf:
+                b_cfg = json.load(bf)
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            b_cfg = None
+
+        if isinstance(b_cfg, dict):
+            token = b_cfg.get("bot_token")
+            if token and token not in ("YOUR_BOT_TOKEN", "YOUR_BOT_TOKEN_HERE"):
+                if os.path.exists(CONFIG_FILE):
+                    try:
+                        with open(CONFIG_FILE, "r", encoding="utf-8") as cf:
+                            cfg = json.load(cf)
+                        if not isinstance(cfg, dict):
+                            raise ValueError("ریشه‌ی config.json باید یک شیء JSON باشد.")
+                    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as err:
+                        raise SystemExit(
+                            f"[!] فایل {CONFIG_FILE} خراب یا نامعتبر است؛ برای جلوگیری از "
+                            f"از دست رفتن تنظیمات، فایل تغییر داده نشد. جزئیات: {err}"
+                        ) from err
+                else:
+                    cfg = {}
+
+                if not cfg.get("multi_session"):
+                    cfg["multi_session"] = True
+                    try:
+                        _write_json_atomic(CONFIG_FILE, cfg)
+                    except OSError as err:
+                        raise SystemExit(
+                            f"[!] ذخیره‌ی تنظیمات مولتی‌سشن در {CONFIG_FILE} ناموفق بود: {err}"
+                        ) from err
+                return cfg
+
+    if not os.path.exists(CONFIG_FILE):
+        if os.path.exists(EXAMPLE_CONFIG_FILE):
+            with open(EXAMPLE_CONFIG_FILE, 'r', encoding='utf-8') as s_file:
+                c_data = s_file.read()
+            with open(CONFIG_FILE, 'w', encoding='utf-8') as d_file:
+                d_file.write(c_data)
+        else:
+            with open(CONFIG_FILE, 'w', encoding='utf-8') as d_file:
+                d_file.write('{"multi_session": false}')
+
     try:
-        await asyncio.wait_for(web_task, timeout=10)
-    except (asyncio.TimeoutError, asyncio.CancelledError):
-        web_task.cancel()
-    if runner is not None:
-        await runner.stop()
-    if hosting is not None:
-        await hosting.stop()
-    await bot.stop()
-    log.info("bye 👋")
-    return 0
+        with open(CONFIG_FILE, 'r', encoding='utf-8') as f:
+            cfg_json = json.load(f)
+            if not isinstance(cfg_json, dict):
+                raise ValueError("ریشه‌ی تنظیمات باید یک شیء JSON باشد.")
+            if cfg_json.get("multi_session", False):
+                return cfg_json
+            a_id = cfg_json.get("api_id")
+            a_hash = cfg_json.get("api_hash")
+            if not a_id or a_id == 123456 or not a_hash or a_hash == "YOUR_API_HASH_HERE":
+                print(f"[!] Invalid api_id/api_hash in '{CONFIG_FILE}'.")
+                sys.exit(1)
+            return cfg_json
+    except Exception as err:
+        print(f"[!] Config load error: {err}")
+        sys.exit(1)
 
 
-def main() -> None:
+
+async def status_command(ev):
+    client = ev.client
+    me_id = getattr(client, 'uid', None) or (await client.get_me()).id
+    if ev.sender_id != me_id:
+        return
+
+    chat_id = ev.chat_id
+    cid_str = str(chat_id)
+
+    m_mode, m_count = get_chat_meow_mode(me_id, cid_str)
+    if m_mode == "instant":
+        meow_st = "🟢 فعال (لحظه‌ای ⚡)"
+    elif m_mode == "schedule":
+        meow_st = f"🟢 فعال (زماندار سرور 📅 - {m_count} پیام)"
+    else:
+        meow_st = "🔴 غیرفعال"
+
+    f_info = get_chat_fish_mode(me_id, cid_str)
+    if f_info.get("active"):
+        f_type = f_info.get("type")
+        f_act = f_info.get("action")
+        if f_type == "instant":
+            fish_st = f"🟢 فعال (لحظه‌ای ⚡ - {f_act})"
+        else:
+            fish_st = f"🟢 فعال (زماندار سرور 📅 - {f_act})"
+    else:
+        fish_st = "🔴 غیرفعال"
+
+    fr_info = get_chat_fridge_mode(me_id, cid_str)
+    if fr_info.get("active"):
+        fr_type = fr_info.get("type")
+        fr_act = fr_info.get("action")
+        if fr_type == "instant":
+            fridge_st = f"🟢 فعال (لحظه‌ای ⚡ - {fr_act})"
+        else:
+            fridge_st = f"🟢 فعال (زماندار سرور 📅 - {fr_act})"
+    else:
+        fridge_st = "🔴 غیرفعال"
+
+    c_cfg = get_catch_cfg(me_id).get(cid_str, {})
+    catch_st = "🟢 فعال" if c_cfg.get("status") else "🔴 غیرفعال"
+    c_delay = c_cfg.get("delay", 0)
+    c_times = c_cfg.get("times", 1)
+
+    b_cfg = get_bat_cfg(me_id).get(cid_str, {})
+    bat_st = "🟢 فعال" if b_cfg.get("status") else "🔴 غیرفعال"
+    b_delay = b_cfg.get("delay", 1)
+
+    sh_st = "🟢 ON" if get_show_mode(me_id) else "🔴 OFF"
+
+
+    msg_out = (
+        f"🐾 **وضعیت ربات خودکار SelfSazNuLlBoT-Self**\n\n"
+        f"📍 **چت فعلی:** `{chat_id}`\n\n"
+        f"🐱 **AutoMeow:** {meow_st}\n"
+        f"🎣 **AutoFish:** {fish_st}\n"
+        f"🧊 **AutoFridge:** {fridge_st}\n"
+        f"🐈 **AutoCatch:** {catch_st} *(Delay: {c_delay}s, Times: {c_times})*\n"
+        f"🦇 **AutoBat:** {bat_st} *(Delay: {b_delay}s)*\n"
+
+        f"👁️ **Show Mode:** {sh_st}\n\n"
+        f"💡 **دستورات راهنما:**\n"
+        f"▸ `/automeow` ── مدیریت ارسال خودکار کلمات میو (instant/schedule/off)\n"
+        f"▸ `/autofish` ── مدیریت ماهیگیری خودکار\n"
+        f"▸ `/autofridge` ── مدیریت پخت و فروش خودکار یخچال\n"
+        f"▸ `/autocatch` ── مدیریت نجات خودکار گربه‌ها\n"
+        f"▸ `/autobat` ── مدیریت شکار خودکار خفاش 🦇\n"
+        f"▸ `/show` ── خاموش/روشن کردن پاسخ به دستورات\n"
+        f"▸ `/sched` ── زمانبندی پیام روی سرور تلگرام\n"
+        f"▸ `.سلف [دقیقه] [متن]` ── تکرار پیام در همین چت؛ توقف با `.سلف خاموش` (حداقل ۱۰ دقیقه)\n"
+        f"▸ `/alias` ── تعریف اسم کوتاه و میانبر دستورات\n"
+        f"▸ `/info` ── دریافت آیدی و مشخصات کاربر/چت (با ریپلای یا یوزرنیم)\n"
+        f"▸ `/status` ── مشاهده وضعیت در این چت\n"
+        f"▸ `.پنل` ── پنل مدیریت (تک‌سشن متنی / مولتی‌سشن شیشه‌ای)"
+    )
+    await ev.edit(msg_out)
+
+
+async def main():
+    conf = read_config()
+
+    # Route to MultiSession Bot Manager if enabled
+    if conf.get("multi_session", False):
+        print("[+] Multi-Session mode enabled. Starting Telegram Bot Manager...")
+        from bot_manager import start_bot_manager
+        await start_bot_manager(conf)
+        return
+
+    api_id = conf["api_id"]
+    api_hash = conf["api_hash"]
+
+    print("[+] Connecting Telethon client...")
+    proxy_kwargs = get_proxy_kwargs(conf)
+    client = TelegramClient("selfsaznullbot_self", api_id, api_hash, **proxy_kwargs)
     try:
-        sys.exit(asyncio.run(amain()))
-    except KeyboardInterrupt:
-        sys.exit(0)
+        await client.start()
+    except Exception as e:
+        print(f"[!] Error starting Telethon client: {e}")
+        if proxy_kwargs:
+            print("[!] Note: Proxy is enabled. If connection fails or times out, please verify your proxy settings.")
+        sys.exit(1)
+
+    me = await client.get_me()
+    client.uid = me.id
+    print(f"[+] Logged in as: {me.first_name} (@{me.username or 'N/A'}) [ID: {me.id}]")
+
+    @client.on(events.NewMessage)
+    async def _automeow_schedule_listener(ev):
+        await process_schedule_event(ev)
+
+    @client.on(events.NewMessage)
+    async def _autofish_schedule_listener(ev):
+        await process_fish_schedule_event(ev)
+
+    @client.on(events.NewMessage)
+    async def _autofridge_schedule_listener(ev):
+        await process_fridge_schedule_event(ev)
+
+    # high priority autocatch trigger listeners
+    @client.on(events.NewMessage)
+    async def _autocatch_trigger_new(ev):
+        await handle_autocatch_trigger(ev, is_edit=False)
+
+    @client.on(events.MessageEdited)
+    async def _autocatch_trigger_edit(ev):
+        await handle_autocatch_trigger(ev, is_edit=True)
+
+    @client.on(events.NewMessage)
+    async def _autobat_trigger_new(ev):
+        await handle_autobat_trigger(ev)
+
+    # bind event handlers
+    @client.on(events.NewMessage(pattern='(?i)^/?automeow($|\\s+)'))
+    async def _automeow_h(ev):
+        await automeow_command(ev)
+
+    @client.on(events.NewMessage(pattern='(?i)^/?autofish($|\\s+)'))
+    async def _autofish_h(ev):
+        await autofish_command(ev)
+
+    @client.on(events.NewMessage(pattern='(?i)^/?autofridge($|\\s+)'))
+    async def _autofridge_h(ev):
+        await autofridge_command(ev)
+
+    @client.on(events.NewMessage(pattern='(?i)^/?autocatch($|\\s+)'))
+    async def _autocatch_h(ev):
+        await autocatch_command(ev)
+
+    @client.on(events.NewMessage(pattern='(?i)^/?autobat($|\\s+)'))
+    async def _autobat_h(ev):
+        await autobat_command(ev)
+
+    @client.on(events.NewMessage(outgoing=True))
+    async def _manual_bat_h(ev):
+        # حالت دستی bat باید قبل از alias اجرا شود؛ اگر مصرف شد دیگر کاری نکن
+        try:
+            handled = await handle_manual_bat(ev)
+        except Exception as e:
+            print(f"[!] manual bat handler error: {e}")
+            handled = False
+        # اگر handled بود، alias نباید دوباره همان پیام را پردازش کند (پیام حذف شده)
+
+    @client.on(events.NewMessage(pattern='(?i)^/?show(?:\\s+(.+))?'))
+    async def _show_h(ev):
+        await show_command(ev)
+
+    @client.on(events.NewMessage(pattern='(?i)^/?sched(?:\\s+(.+))?'))
+    async def _sched_h(ev):
+        await sched_command(ev)
+
+    @client.on(events.NewMessage(pattern=r'^\.سلف(?:\s+.*)?$', outgoing=True))
+    async def _self_repeat_h(ev):
+        await handle_self_repeat_command(ev)
+
+    @client.on(events.NewMessage(pattern=r'(?i)^[/.=]?alias(?:\s+(.+))?$'))
+    async def _alias_h(ev):
+        await alias_command(ev)
+
+    @client.on(events.NewMessage(pattern=r'(?i)^[/.=!]?(?:info|id)($|\s+.*)'))
+    async def _info_h(ev):
+        await info_command(ev)
+
+    @client.on(events.NewMessage(pattern='(?i)^/?(status|meowhelp|help)($|\\s+)'))
+    async def _status_h(ev):
+        await status_command(ev)
+
+    _dispatched_alias_ids = set()
+
+    @client.on(events.NewMessage(outgoing=True))
+    async def _alias_interceptor(ev):
+        if ev.id in _dispatched_alias_ids:
+            _dispatched_alias_ids.discard(ev.id)
+            return
+
+        raw = ev.raw_text or ""
+        if not raw:
+            return
+        # پیام دستی batt قبلا مصرف (و حذف) شده؛ alias روی آن اجرا نشود
+        if raw.strip().lower().lstrip("/.=!") == "batt" and getattr(ev, 'is_reply', False):
+            return
+        is_alias, cmds = resolve_alias(client.uid, raw)
+        if is_alias and cmds:
+            for c in cmds:
+                try:
+                    sent = await client.send_message(ev.chat_id, c)
+                    if sent:
+                        _dispatched_alias_ids.add(sent.id)
+                        if len(_dispatched_alias_ids) > 1000:
+                            _dispatched_alias_ids.clear()
+                except RPCError as rpc:
+                    print(f"[!] alias send error: {rpc}")
+                except Exception:
+                    pass
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # 🆕 پنل شیشه‌ای
+    # ═══════════════════════════════════════════════════════════════════════
+
+    @client.on(events.NewMessage(pattern=r'^\.پنل(?:\s+.*)?$', outgoing=True))
+    async def force_panel(ev):
+        """پنل متنی تک‌سشن؛ بدون نیاز به ربات واسط یا Inline Mode."""
+        try:
+            await panel_command(ev)
+        except Exception as e:
+            print(f"[!] Panel error: {type(e).__name__}: {e}")
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # 🆕 دستورات فارسی
+    # ═══════════════════════════════════════════════════════════════════════
+
+    @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
+    async def persian_command_handler(ev):
+        raw_text = ev.raw_text.strip()
+
+        # .پنل قبلاً هندل شده
+        if raw_text == ".پنل":
+            return
+
+        # ترجمه کن
+        english_command = PERSIAN_COMMANDS.get(raw_text)
+
+        if english_command:
+            try:
+                await ev.respond(english_command)
+                print(f"[+] Persian: {raw_text} -> {english_command}")
+            except Exception as e:
+                print(f"[!] Error translating: {e}")
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # 🆕 هندلر کلیک روی دکمه‌های پنل
+    # ═══════════════════════════════════════════════════════════════════════
+
+    client.add_event_handler(
+        panel_callback,
+        events.CallbackQuery(pattern=r'^panel_')
+    )
+
+    # ═══════════════════════════════════════════════════════════════════════
+    # دستورهای قابلیت‌های اضافه (.پاسخ .منشی .واکنش .خوشامد .حساب .اکشن .آنلاین ...)
+    # در تک‌سشن هم مثل مولتی‌سشن listenerها وصل و دستورها هندل شوند.
+    # ═══════════════════════════════════════════════════════════════════════
+    attach_extras(client, client.uid)
+    attach_textmode(client, client.uid)
+    attach_guard(client, client.uid)
+    attach_watch(client, client.uid)
+    attach_join(client, client.uid)
+    attach_autodelete(client, client.uid)
+
+    @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
+    async def _extras_command_h(ev):
+        text = (ev.raw_text or "").strip()
+        handlers = [
+            (is_textmode_command, textmode_handle_command, "textmode"),
+            (is_tabchi_command, tabchi_handle_command, "tabchi"),
+            (is_guard_command, guard_handle_command, "guard"),
+            (is_cleaner_command, cleaner_handle_command, "cleaner"),
+            (is_downloader_command, downloader_handle_command, "downloader"),
+            (is_tools_command, tools_handle_command, "tools"),
+            (is_watch_command, watch_handle_command, "watch"),
+            (is_join_command, join_handle_command, "join"),
+            (is_autodelete_command, autodelete_handle_command, "autodelete"),
+            (is_backup_command, backup_handle_command, "backup"),
+            (is_extras_command, extras_handle_command, "extras"),
+        ]
+        for check, handler, name in handlers:
+            if check(text):
+                try:
+                    await handler(ev, client, client.uid, text)
+                except Exception as e:
+                    print(f"[!] {name} command error: {type(e).__name__}: {e}")
+                return
+
+    print("[+] Persian commands & panel loaded.")
+
+    # restore loops
+    asyncio.create_task(resume_automeow_tasks(client))
+    asyncio.create_task(resume_autofish_tasks(client))
+    asyncio.create_task(resume_autofridge_tasks(client))
+    asyncio.create_task(resume_self_repeat(client))
+    asyncio.create_task(resume_extras(client))
+    print("[+] SelfSazNuLlBoT-Self client ready.")
+
+    await client.run_until_disconnected()
+
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        asyncio.run(main())
+    except (KeyboardInterrupt, SystemExit):
+        print("\n[+] Exiting...")

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ورود · MeowAce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" />
+<link rel="stylesheet" href="/static/panel.css" />
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-badge">🐱</div>
+      <div>MeowAce <span>وب‌پنل</span></div>
+    </div>
+  </div>
+
+  <div class="card form-card">
+    <h1>ورود به داشبورد</h1>
+    <p class="hint">کد ۱۵ دقیقه‌ای را از ربات مدیریت (دکمه «🌐 وب‌پنل من») دریافت کنید.</p>
+
+    {% if error %}
+    <div class="err">{{ error }}</div>
+    {% endif %}
+
+    <form method="post">
+      <label for="uid">آیدی تلگرام</label>
+      <input id="uid" name="uid" type="number" required placeholder="مثلاً 123456789" value="{{ uid or '' }}" autocomplete="username" />
+
+      <label for="code">کد ورود</label>
+      <input id="code" name="code" type="text" required placeholder="timestamp-signature" autocomplete="one-time-code" dir="ltr" style="text-align:left" />
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">ورود</button>
+      </div>
+    </form>
+  </div>
+
+  <p class="footer">MeowAce Web Panel · {{ version }}</p>
+</div>
+</body>
+</html>

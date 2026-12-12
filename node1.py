@@ -1,5 +1,7 @@
+# -*- coding: utf-8 -*-
+"""شروع Node شماره ۱ — فقط برای راحتی اجرا."""
 import os
 os.environ.setdefault("NODE_ID", "1")
-os.environ.setdefault("ROLE", "node")
 from node import main
-main()
+import asyncio
+asyncio.run(main())

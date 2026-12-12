@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ورود ادمین · MeowAce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" />
+<link rel="stylesheet" href="/static/panel.css" />
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-badge">🐱</div>
+      <div>MeowAce <span>ادمین</span></div>
+    </div>
+  </div>
+
+  <div class="card form-card">
+    <h1>ورود ادمین</h1>
+    <p class="hint">با PANEL_USER و PANEL_PASS وارد شوید.</p>
+
+    {% if error %}
+    <div class="err">{{ error }}</div>
+    {% endif %}
+    {% if disabled %}
+    <div class="err">ورود ادمین غیرفعال است (PANEL_PASS خالی است).</div>
+    {% else %}
+    <form method="post">
+      <label for="user">نام کاربری</label>
+      <input id="user" name="user" type="text" required autocomplete="username" />
+
+      <label for="pass">رمز عبور</label>
+      <input id="pass" name="pass" type="password" required autocomplete="current-password" />
+
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">ورود</button>
+      </div>
+    </form>
+    {% endif %}
+  </div>
+
+  <p class="footer">MeowAce Web Panel · {{ version }}</p>
+</div>
+</body>
+</html>

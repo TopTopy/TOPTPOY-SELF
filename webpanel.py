@@ -1,0 +1,511 @@
+# -*- coding: utf-8 -*-
+"""webpanel — وب‌پنل پیشرفته MeowAce (کاربر + ادمین + API کنترل)."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import logging
+import os
+import secrets
+import threading
+import time
+from pathlib import Path
+
+log = logging.getLogger("meowace.webpanel")
+HERE = Path(__file__).parent
+VERSION = "2.0.0-meowace"
+STARTED = time.time()
+CODE_TTL = 900
+
+STATUS_FA = {
+    "active": "فعال",
+    "paused": "متوقف",
+    "expired": "منقضی",
+    "banned": "مسدود",
+    "pending": "در انتظار",
+}
+
+TOGGLE_FLAGS = [
+    ("secretary", "🧑‍💼 منشی"),
+    ("autoreply", "💬 پاسخ خودکار"),
+    ("react_chat", "😊 واکنش پیوی"),
+    ("stay_online", "🟢 آنلاین ماندن"),
+    ("bio_clock", "📝 ساعت بایو"),
+    ("anti_delete", "🗑 ضد حذف"),
+    ("anti_edit", "✏️ ضد ویرایش"),
+    ("pm_lock", "🔒 قفل پیوی"),
+    ("word_filter", "🚫 فیلتر کلمات"),
+    ("force_join", "📣 عضویت اجباری"),
+    ("anti_login", "🔐 آنتی‌لاگین"),
+    ("first_comment", "💬 کامنت اول"),
+]
+
+
+def _secret() -> bytes:
+    base = os.getenv("PANEL_SECRET") or os.getenv("HOST_KEY") or ""
+    if not base:
+        base = secrets.token_hex(32)
+        log.warning("PANEL_SECRET/HOST_KEY تنظیم نیست؛ نشست‌های وب با ری‌استارت باطل می‌شوند.")
+    return hashlib.sha256(("meowace-webpanel:" + base).encode()).digest()
+
+
+SECRET = _secret()
+
+
+def make_code(uid: int) -> str:
+    ts = int(time.time())
+    sig = hmac.new(SECRET, f"{uid}.{ts}".encode(), hashlib.sha256).hexdigest()[:24]
+    return f"{ts}-{sig}"
+
+
+def check_code(uid: int, code: str) -> bool:
+    try:
+        ts, sig = str(code).strip().split("-", 1)
+        if time.time() - int(ts) > CODE_TTL or int(ts) > time.time() + 60:
+            return False
+        good = hmac.new(SECRET, f"{uid}.{ts}".encode(), hashlib.sha256).hexdigest()[:24]
+        return hmac.compare_digest(good, sig)
+    except Exception:
+        return False
+
+
+def public_url() -> str:
+    u = os.getenv("PANEL_URL", "").strip().rstrip("/")
+    if not u and os.getenv("RAILWAY_PUBLIC_DOMAIN"):
+        u = "https://" + os.environ["RAILWAY_PUBLIC_DOMAIN"]
+    return u
+
+
+def _fmt_expire(ts) -> str:
+    if not ts:
+        return "نامحدود"
+    try:
+        ts = float(ts)
+        if ts <= 0:
+            return "نامحدود"
+        left = ts - time.time()
+        if left <= 0:
+            return "منقضی"
+        d = int(left // 86400)
+        h = int((left % 86400) // 3600)
+        if d > 0:
+            return f"{d} روز و {h} ساعت"
+        return f"{h} ساعت"
+    except Exception:
+        return "—"
+
+
+def _hb_ago(hb) -> str:
+    if not hb:
+        return "—"
+    try:
+        ago = int(time.time() - float(hb))
+        if ago < 60:
+            return f"{ago}ث پیش"
+        if ago < 3600:
+            return f"{ago // 60}د پیش"
+        return f"{ago // 3600}س پیش"
+    except Exception:
+        return "—"
+
+
+def _extras_state(uid: int) -> dict:
+    from modules import extras
+    extras._cache.pop(int(uid), None)
+    return extras.get(int(uid))
+
+
+def _log(uid, kind, msg):
+    try:
+        from modules.eventlog import log_event
+        log_event(uid, kind, msg)
+    except Exception:
+        pass
+
+
+def create_app():
+    from flask import (
+        Flask, redirect, render_template, request, session,
+        url_for, jsonify, send_from_directory,
+    )
+
+    app = Flask(
+        __name__,
+        template_folder=str(HERE / "templates"),
+        static_folder=str(HERE / "static"),
+    )
+    app.secret_key = SECRET
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["PERMANENT_SESSION_LIFETIME"] = 86400 * 7
+
+    def _require_user():
+        uid = session.get("uid")
+        return int(uid) if uid else None
+
+    def _require_admin():
+        return bool(session.get("admin"))
+
+    @app.route("/static/<path:filename>")
+    def static_files(filename):
+        return send_from_directory(app.static_folder, filename)
+
+    @app.route("/")
+    def index():
+        uid = _require_user()
+        if not uid:
+            return redirect(url_for("login"))
+        import cluster
+
+        rec = cluster.get_user(uid)
+        st = cluster.user_state(rec)
+        nodes = cluster.nodes_info()
+        node_id = rec.get("node")
+        node_info = nodes.get(int(node_id), {}) if node_id is not None else {}
+        s = _extras_state(uid)
+        flags = {k: bool(s["flags"].get(k)) for k, _ in TOGGLE_FLAGS}
+
+        return render_template(
+            "dashboard.html",
+            uid=uid,
+            status=st,
+            status_fa=STATUS_FA.get(st, st),
+            node_id=node_id,
+            node_assigned=node_info.get("assigned", 0),
+            node_cap=node_info.get("cap", "—"),
+            node_host=node_info.get("host", ""),
+            node_alive=node_info.get("alive", False),
+            expire_str=_fmt_expire(rec.get("expire_at")),
+            version=VERSION,
+            flags=flags,
+            toggle_flags=TOGGLE_FLAGS,
+            secretary_text=s.get("secretary_text") or "",
+            enemy_text=s.get("enemy_text") or "",
+            filter_words=s.get("filter_words") or [],
+            enemies=s.get("enemies") or [],
+            friends=s.get("friends") or [],
+            mutes=s.get("mutes") or [],
+            force_join_channels=s.get("force_join_channels") or [],
+        )
+
+    @app.route("/login", methods=["GET", "POST"])
+    def login():
+        error = None
+        uid_val = ""
+        if request.method == "POST":
+            try:
+                uid = int(request.form.get("uid", "0"))
+            except Exception:
+                uid = 0
+            code = request.form.get("code", "").strip()
+            uid_val = str(uid) if uid else request.form.get("uid", "")
+            if uid and check_code(uid, code):
+                session["uid"] = uid
+                session.pop("admin", None)
+                session.permanent = True
+                _log(uid, "auth", "ورود به وب‌پنل")
+                return redirect(url_for("index"))
+            error = "کد نامعتبر یا منقضی شده است."
+        return render_template("login.html", error=error, uid=uid_val, version=VERSION)
+
+    @app.route("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("login"))
+
+    @app.route("/admin/login", methods=["GET", "POST"])
+    def admin_login():
+        user = os.getenv("PANEL_USER", "admin")
+        pw = os.getenv("PANEL_PASS", "")
+        if not pw:
+            return render_template("admin_login.html", disabled=True, error=None, version=VERSION)
+        error = None
+        if request.method == "POST":
+            if request.form.get("user") == user and request.form.get("pass") == pw:
+                session["admin"] = True
+                session.pop("uid", None)
+                return redirect(url_for("admin"))
+            error = "نام کاربری یا رمز اشتباه است."
+        return render_template("admin_login.html", disabled=False, error=error, version=VERSION)
+
+    @app.route("/admin")
+    def admin():
+        if not _require_admin():
+            return redirect(url_for("admin_login"))
+        import cluster
+
+        raw_users = cluster.all_users()
+        nodes_raw = cluster.nodes_info()
+        users_list = []
+        active_count = 0
+        for uid, rec in sorted(raw_users.items(), key=lambda x: str(x[0])):
+            st = cluster.user_state(rec)
+            if st == "active":
+                active_count += 1
+            users_list.append((
+                uid,
+                {
+                    "state": st,
+                    "node": rec.get("node"),
+                    "banned": bool(rec.get("banned")),
+                    "paused": bool(rec.get("paused")),
+                    "expire_str": _fmt_expire(rec.get("expire_at")),
+                    "expire_at": rec.get("expire_at") or 0,
+                },
+            ))
+        nodes = {}
+        for nid, n in sorted(nodes_raw.items()):
+            nodes[nid] = {**n, "hb_ago": _hb_ago(n.get("hb"))}
+        return render_template(
+            "admin.html",
+            users=users_list,
+            nodes=nodes,
+            active_count=active_count,
+            version=VERSION,
+            uptime=int(time.time() - STARTED),
+        )
+
+    @app.route("/api/me")
+    def api_me():
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        import cluster
+        rec = cluster.get_user(uid)
+        s = _extras_state(uid)
+        return jsonify({
+            "ok": True,
+            "uid": uid,
+            "status": cluster.user_state(rec),
+            "flags": {k: bool(s["flags"].get(k)) for k, _ in TOGGLE_FLAGS},
+            "secretary_text": s.get("secretary_text"),
+            "filter_words": s.get("filter_words") or [],
+            "enemies": s.get("enemies") or [],
+            "friends": s.get("friends") or [],
+            "mutes": s.get("mutes") or [],
+            "force_join_channels": s.get("force_join_channels") or [],
+        })
+
+    @app.route("/api/toggle", methods=["POST"])
+    def api_toggle():
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        data = request.get_json(silent=True) or {}
+        flag = str(data.get("flag", ""))
+        if flag not in dict(TOGGLE_FLAGS):
+            return jsonify({"ok": False, "error": "flag invalid"}), 400
+        from modules import extras
+        extras._cache.pop(int(uid), None)
+        want = data.get("value")
+        if want is None:
+            val = not extras.flag_on(uid, flag)
+        else:
+            val = bool(want)
+        s = extras.get(uid)
+        s["flags"][flag] = val
+        extras.save(uid)
+        try:
+            import cluster
+            rec = cluster.get_user(uid)
+            nid = rec.get("node")
+            if nid is not None:
+                cluster.send_cmd(int(nid), uid, f"reload_extras:{flag}:{int(val)}")
+        except Exception:
+            pass
+        _log(uid, "toggle", f"{flag} → {'on' if val else 'off'}")
+        return jsonify({"ok": True, "flag": flag, "value": val})
+
+    @app.route("/api/settings", methods=["POST"])
+    def api_settings():
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        data = request.get_json(silent=True) or {}
+        from modules import extras
+        extras._cache.pop(int(uid), None)
+        s = extras.get(uid)
+        if "secretary_text" in data:
+            s["secretary_text"] = str(data["secretary_text"])[:500]
+        if "enemy_text" in data:
+            s["enemy_text"] = str(data["enemy_text"])[:300]
+        if "force_join_text" in data:
+            s["force_join_text"] = str(data["force_join_text"])[:500]
+        if "react_emoji" in data:
+            s["react_emoji"] = str(data["react_emoji"])[:8]
+        extras.save(uid)
+        _log(uid, "settings", "به‌روزرسانی تنظیمات سریع")
+        return jsonify({"ok": True})
+
+    @app.route("/api/list", methods=["POST"])
+    def api_list():
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        data = request.get_json(silent=True) or {}
+        kind = str(data.get("kind", ""))
+        action = str(data.get("action", "add"))
+        value = data.get("value")
+        allowed = {"enemies", "friends", "mutes", "filter_words", "force_join_channels"}
+        if kind not in allowed:
+            return jsonify({"ok": False, "error": "kind"}), 400
+        from modules import extras
+        extras._cache.pop(int(uid), None)
+        s = extras.get(uid)
+        if kind == "filter_words":
+            words = list(s.get("filter_words") or [])
+            w = str(value or "").strip()
+            if not w:
+                return jsonify({"ok": False, "error": "empty"}), 400
+            if action == "add" and w not in words:
+                words.append(w)
+            elif action == "remove" and w in words:
+                words.remove(w)
+            s["filter_words"] = words
+            extras.save(uid)
+            _log(uid, "list", f"filter {action}: {w}")
+            return jsonify({"ok": True, "items": words})
+        try:
+            item_id = int(str(value).strip())
+        except Exception:
+            return jsonify({"ok": False, "error": "id"}), 400
+        ids = []
+        for x in s.get(kind) or []:
+            try:
+                ids.append(int(x))
+            except Exception:
+                pass
+        if action == "add" and item_id not in ids:
+            ids.append(item_id)
+        elif action == "remove" and item_id in ids:
+            ids.remove(item_id)
+        s[kind] = ids
+        extras.save(uid)
+        _log(uid, "list", f"{kind} {action}: {item_id}")
+        return jsonify({"ok": True, "items": ids})
+
+    @app.route("/api/logs")
+    def api_logs():
+        uid = _require_user()
+        if not uid:
+            return jsonify({"ok": False, "error": "auth"}), 401
+        limit = request.args.get("limit", 40, type=int)
+        from modules.eventlog import get_events
+        return jsonify({"ok": True, "events": get_events(uid, limit=limit)})
+
+    @app.route("/api/admin/user", methods=["POST"])
+    def api_admin_user():
+        if not _require_admin():
+            return jsonify({"ok": False, "error": "auth"}), 401
+        data = request.get_json(silent=True) or {}
+        try:
+            uid = int(data.get("uid"))
+        except Exception:
+            return jsonify({"ok": False, "error": "uid"}), 400
+        action = str(data.get("action", ""))
+        import cluster
+        rec = cluster.get_user(uid) or {}
+
+        if action == "ban":
+            rec["banned"] = True
+            cluster.put_user(uid, rec)
+            if rec.get("node") is not None:
+                cluster.send_cmd(int(rec["node"]), uid, "stop")
+            _log(uid, "admin", "ban")
+        elif action == "unban":
+            rec["banned"] = False
+            cluster.put_user(uid, rec)
+            _log(uid, "admin", "unban")
+        elif action == "pause":
+            rec["paused"] = True
+            cluster.put_user(uid, rec)
+            if rec.get("node") is not None:
+                cluster.send_cmd(int(rec["node"]), uid, "pause")
+            _log(uid, "admin", "pause")
+        elif action == "resume":
+            rec["paused"] = False
+            cluster.put_user(uid, rec)
+            if rec.get("node") is not None:
+                cluster.send_cmd(int(rec["node"]), uid, "resume")
+            _log(uid, "admin", "resume")
+        elif action == "extend":
+            days = int(data.get("days") or 30)
+            now = time.time()
+            base = max(float(rec.get("expire_at") or 0), now)
+            rec["expire_at"] = base + days * 86400
+            cluster.put_user(uid, rec)
+            _log(uid, "admin", f"extend +{days}d")
+        elif action == "move_node":
+            try:
+                nid = int(data.get("node"))
+            except Exception:
+                return jsonify({"ok": False, "error": "node"}), 400
+            old = rec.get("node")
+            if old is not None:
+                cluster.send_cmd(int(old), uid, "stop")
+            rec["node"] = nid
+            cluster.put_user(uid, rec)
+            cluster.send_cmd(nid, uid, "start")
+            _log(uid, "admin", f"move node {old} → {nid}")
+        elif action == "clear_node":
+            old = rec.get("node")
+            if old is not None:
+                cluster.send_cmd(int(old), uid, "stop")
+            rec["node"] = None
+            cluster.put_user(uid, rec)
+            _log(uid, "admin", "clear node")
+        else:
+            return jsonify({"ok": False, "error": "action"}), 400
+        return jsonify({"ok": True, "uid": uid, "action": action, "rec": {
+            "banned": bool(rec.get("banned")),
+            "paused": bool(rec.get("paused")),
+            "node": rec.get("node"),
+            "expire_at": rec.get("expire_at"),
+            "expire_str": _fmt_expire(rec.get("expire_at")),
+            "state": cluster.user_state(rec),
+        }})
+
+    @app.route("/api/admin/logs")
+    def api_admin_logs():
+        if not _require_admin():
+            return jsonify({"ok": False, "error": "auth"}), 401
+        from modules.eventlog import get_events
+        uid = request.args.get("uid", type=int)
+        return jsonify({"ok": True, "events": get_events(uid, limit=80)})
+
+    @app.route("/api/health")
+    def health():
+        return jsonify({"ok": True, "version": VERSION, "uptime": int(time.time() - STARTED)})
+
+    return app
+
+
+_app = None
+_thread = None
+
+
+def start(host: str = "0.0.0.0", port: int | None = None):
+    global _app, _thread
+    if _thread and _thread.is_alive():
+        return _app
+    port = int(port or os.getenv("PANEL_PORT") or os.getenv("PORT") or 8080)
+    _app = create_app()
+
+    def _run():
+        log.info("Web panel on %s:%s", host, port)
+        try:
+            from werkzeug.serving import WSGIRequestHandler
+            WSGIRequestHandler.log_request = lambda *a, **k: None  # type: ignore
+        except Exception:
+            pass
+        _app.run(host=host, port=port, threaded=True, use_reloader=False)
+
+    _thread = threading.Thread(target=_run, name="meowace-webpanel", daemon=True)
+    _thread.start()
+    return _app
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    app = create_app()
+    port = int(os.getenv("PORT", os.getenv("PANEL_PORT", "8080")))
+    app.run(host="0.0.0.0", port=port, threaded=True)

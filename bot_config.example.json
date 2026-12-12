@@ -1,0 +1,18 @@
+{
+  "bot_token": "YOUR_BOT_TOKEN_HERE",
+  "admin_id": 123456789,
+  "bot_api_id": 123456,
+  "bot_api_hash": "PASTE_BOT_API_HASH_HERE",
+  "card_number": "YOUR_CARD_NUMBER_HERE",
+  "mode": "private",
+  "public_type": "free",
+  "subscription": {
+    "price_toman": 50000,
+    "duration_days": 30
+  },
+  "trial": {
+    "enabled": false,
+    "duration_hours": 24
+  },
+  "anime_gif_enabled": false
+}

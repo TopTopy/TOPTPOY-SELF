@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ادمین · MeowAce</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" />
+<link rel="stylesheet" href="/static/panel.css" />
+<style>
+.actions{display:flex;flex-wrap:wrap;gap:4px}
+.actions button{font-family:inherit;font-size:11px;padding:5px 8px;border-radius:8px;border:1px solid var(--stroke);background:var(--panel-2);color:var(--text);cursor:pointer}
+.actions button.danger{border-color:rgba(251,113,133,.4);color:var(--red)}
+.actions button.ok{border-color:rgba(52,211,153,.4);color:var(--green)}
+.log-box{max-height:240px;overflow:auto;font-size:12px;background:var(--bg-2);border-radius:12px;padding:10px;border:1px solid var(--stroke)}
+.log-line{padding:5px 2px;border-bottom:1px solid var(--stroke)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1d24;border:1px solid var(--stroke-2);padding:10px 18px;border-radius:12px;z-index:99;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><div class="brand-badge">🐱</div><div>MeowAce <span>ادمین</span></div></div>
+    <div class="nav-actions"><a class="btn btn-ghost" href="/logout">خروج</a></div>
+  </div>
+
+  <div class="card hero">
+    <h1>مرکز کنترل</h1>
+    <p class="sub">نسخه {{ version }} · آپ‌تایم {{ uptime }} ثانیه</p>
+    <div class="chips">
+      <span class="chip violet">{{ users|length }} کاربر</span>
+      <span class="chip cyan">{{ nodes|length }} نود</span>
+      <span class="chip ok">{{ active_count }} فعال</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">🖥 نودها</div>
+    {% if nodes %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>ID</th><th>وضعیت</th><th>بار</th><th>هاست</th><th>ضربان</th></tr></thead>
+      <tbody>
+      {% for nid, n in nodes.items() %}
+        <tr>
+          <td class="mono">{{ nid }}</td>
+          <td>{% if n.alive %}<span class="badge ok">زنده</span>{% else %}<span class="badge bad">آفلاین</span>{% endif %}</td>
+          <td>{{ n.assigned }}/{{ n.cap }}</td>
+          <td class="mono muted">{{ n.host or '—' }}</td>
+          <td class="muted">{{ n.hb_ago }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">نودی ثبت نشده.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="section-title">👥 کاربران</div>
+    {% if users %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>آیدی</th><th>وضعیت</th><th>نود</th><th>انقضا</th><th>عملیات</th></tr></thead>
+      <tbody>
+      {% for uid, u in users %}
+        <tr id="user-{{ uid }}">
+          <td class="mono">{{ uid }}</td>
+          <td class="state">
+            {% if u.state=='active' %}<span class="badge ok">فعال</span>
+            {% elif u.state=='banned' %}<span class="badge bad">مسدود</span>
+            {% elif u.state=='paused' %}<span class="badge warn">متوقف</span>
+            {% elif u.state=='expired' %}<span class="badge bad">منقضی</span>
+            {% else %}<span class="badge">{{ u.state }}</span>{% endif %}
+          </td>
+          <td class="node mono">{{ u.node if u.node is not none else '—' }}</td>
+          <td class="expire muted">{{ u.expire_str }}</td>
+          <td>
+            <div class="actions">
+              {% if u.banned %}
+              <button class="ok" onclick="act({{ uid }},'unban')">آنبن</button>
+              {% else %}
+              <button class="danger" onclick="act({{ uid }},'ban')">بن</button>
+              {% endif %}
+              {% if u.paused %}
+              <button class="ok" onclick="act({{ uid }},'resume')">ادامه</button>
+              {% else %}
+              <button onclick="act({{ uid }},'pause')">توقف</button>
+              {% endif %}
+              <button onclick="act({{ uid }},'extend',{days:30})">+۳۰ روز</button>
+              <button onclick="act({{ uid }},'extend',{days:7})">+۷ روز</button>
+              <button onclick="moveNode({{ uid }})">جابه‌جایی نود</button>
+              <button onclick="act({{ uid }},'clear_node')">حذف نود</button>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <div class="empty">کاربری نیست.</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="section-title">📜 لاگ سراسری <button class="btn btn-ghost" onclick="loadLogs()" style="padding:6px 10px">بروز</button></div>
+    <div class="log-box" id="logbox">در حال بارگذاری...</div>
+  </div>
+
+  <p class="footer">MeowAce Admin · {{ version }}</p>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const nodes = {{ nodes.keys()|list|tojson }};
+function toast(m){const el=document.getElementById('toast');el.textContent=m;el.style.display='block';setTimeout(()=>el.style.display='none',2200)}
+async function act(uid,action,extra){
+  const body=Object.assign({uid,action},extra||{});
+  const r=await fetch('/api/admin/user',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(!j.ok){toast('خطا: '+(j.error||''));return}
+  toast('✅ '+action+' برای '+uid);
+  const row=document.getElementById('user-'+uid);
+  if(row && j.rec){
+    row.querySelector('.node').textContent=j.rec.node!=null?j.rec.node:'—';
+    row.querySelector('.expire').textContent=j.rec.expire_str||'—';
+  }
+  setTimeout(()=>location.reload(),800);
+}
+function moveNode(uid){
+  const nid=prompt('شماره نود مقصد:\nنودهای موجود: '+(nodes.join(', ')||'—'));
+  if(nid===null||nid==='')return;
+  act(uid,'move_node',{node:parseInt(nid,10)});
+}
+async function loadLogs(){
+  const box=document.getElementById('logbox');
+  try{
+    const r=await fetch('/api/admin/logs');
+    const j=await r.json();
+    if(!j.events||!j.events.length){box.innerHTML='خالی';return}
+    box.innerHTML=j.events.map(e=>{
+      const t=new Date((e.ts||0)*1000).toLocaleString('fa-IR');
+      return `<div class="log-line"><b>${t}</b> · uid=${e.uid??'—'} · <code>${e.kind||''}</code> · ${e.msg||''}</div>`;
+    }).join('');
+  }catch(e){box.innerHTML='خطا'}
+}
+loadLogs();
+setInterval(loadLogs,10000);
+</script>
+</body>
+</html>

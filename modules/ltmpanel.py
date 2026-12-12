@@ -1,0 +1,782 @@
+# -*- coding: utf-8 -*-
+"""🎛 پنل متنی فشرده‌ی سلف‌بات — ۴ صفحه، هر قابلیت با توضیح"""
+import asyncio
+import json
+import sys
+import time
+
+from telethon import Button, types
+
+up = sys.modules["modules.userpanel"]
+from modules import extras
+from modules import edit_guard
+from modules.show import get_show_mode, set_show_mode
+from modules.clock import is_active as clock_is_active, FONT_NAMES, get_font, set_font
+
+HAS_STYLE = hasattr(types, "KeyboardButtonStyle")
+_COLORS = {"g": "bg_success", "b": "bg_primary", "r": "bg_danger"}
+_me = {}
+
+BANNER_TEXT = (
+    "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
+    "👑 **SelfSazNuLlBot** 👑\n"
+    "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n\n"
+)
+
+PAGES = {
+    "p1": ("🌐", "عمومی"),
+    "p2": ("🤖", "خودکار"),
+    "p3": ("🎮", "بازی"),
+    "p4": ("🛡", "امنیت و ظاهر"),
+}
+
+# صفحه‌های قدیمی (برای دکمه‌ی بازگشت از لیست‌ها و تنظیمات) به صفحه‌ی جدید
+LEGACY_PAGES = {"tl": "p1", "au": "p2", "gm": "p3", "sc": "p4", "ap": "p4"}
+
+# هر قابلیت یک‌جا تعریف شده:
+#   page  : صفحه‌ای که داخلش نمایش داده می‌شه
+#   label : اسم دکمه
+#   short : توضیح کوتاه (داخل صفحه)
+#   desc  : توضیح کامل (داخل صفحه‌ی خود قابلیت)
+#   kind  : run = اجرای لحظه‌ای | toggle = روشن/خاموش | nav = فقط دکمه‌های مسیر
+#   chat  : True یعنی وضعیت مخصوص همین چته
+#   nav   : دکمه‌های اضافه: (برچسب، cmd، a، b)
+FEATURES = {
+    # ── صفحه ۱: عمومی ──
+    "ping": {"page": "p1", "label": "📡 پینگ", "kind": "run",
+             "short": "سرعت پاسخ تلگرام به حساب تو",
+             "desc": "📡 **پینگ**\n\nسرعت پاسخ‌دهی سرورهای تلگرام به حساب تو را نشان می‌دهد. عدد بالا یعنی اینترنت کند است."},
+    "info": {"page": "p1", "label": "👤 اطلاعات", "kind": "run",
+             "short": "اسم، یوزرنیم، آیدی و شماره‌ی حساب",
+             "desc": "👤 **اطلاعات حساب**\n\nاسم، یوزرنیم، آیدی عددی و شماره‌ی حساب سلف‌بات را نشان می‌دهد."},
+    "calc": {"page": "p1", "label": "🧮 ماشین حساب", "kind": "run",
+             "short": "حساب کردن عبارت‌های ریاضی",
+             "desc": "🧮 **ماشین حساب**\n\nبا اجرا، ربات از تو عبارت ریاضی می‌خواهد و جواب را در پیوی ربات می‌فرستد.\nپشتیبانی: `+ - * / // % **` و پرانتز."},
+    "clock": {"page": "p1", "label": "⏰ ساعت نام", "kind": "toggle",
+              "short": "ساعت زنده کنار اسم پروفایل",
+              "desc": "⏰ **ساعت در نام**\n\nساعت زنده را کنار نام پروفایلت نمایش می‌دهد.",
+              "nav": [("🔤 فونت ساعت", "cf", "", "")]},
+    "bio_clock": {"page": "p1", "label": "📝 ساعت بایو", "kind": "toggle",
+                  "short": "ساعت زنده داخل بیو",
+                  "desc": "📝 **ساعت بایو**\n\nساعت زنده را داخل بیوی پروفایلت می‌نویسد و هر چند دقیقه به‌روز می‌کند."},
+    "show": {"page": "p1", "label": "👁 حالت مخفی", "kind": "toggle",
+             "short": "پاسخ دستورها را پنهان و پیام دستور را پاک می‌کند",
+             "desc": "👁 **حالت مخفی**\n\nوقتی روشن است، ربات به دستورهای تو جواب نمی‌دهد و پیام دستور را سریع پاک می‌کند تا ادمین‌ها متوجه نشوند."},
+    "reset": {"page": "p1", "label": "♻️ بازنشانی", "kind": "nav",
+              "short": "برگرداندن همه‌ی تنظیمات به حالت اول",
+              "desc": "♻️ **بازنشانی تنظیمات**\n\nهمه‌ی تنظیمات و قابلیت‌های روشن این حساب به حالت اولیه برمی‌گردد. قبل از تایید، از تو پرسیده می‌شود.",
+              "nav": [("♻️ بازنشانی تنظیمات", "rs", "", "")]},
+
+    # ── صفحه ۲: خودکار ──
+    "autoreply": {"page": "p2", "label": "💬 پاسخ خودکار", "kind": "toggle",
+                  "short": "جواب خودکار به کلمات کلیدی در پیوی",
+                  "desc": "💬 **پاسخ خودکار**\n\nوقتی کسی در پیوی کلمه‌ی کلیدی بفرستد، ربات جواب از پیش تعیین‌شده می‌دهد.\nقوانین با دستور `.پاسخ` ساخته می‌شوند."},
+    "self_repeat": {"page": "p2", "label": "🔁 تکرار پیام در چت", "kind": "nav",
+                    "short": "ارسال متن دلخواه با فاصله‌ی زمانی مشخص",
+                    "desc": "🔁 **تکرار پیام در همین چت**\n\nبرای نمونه `.سلف 10 جیک` را بفرست تا متن «جیک» هر ۱۰ دقیقه در همین چت ارسال شود. متن و فاصله قابل تغییرند.\n\nبرای توقف در همان چت: `.سلف خاموش`\nحداقل فاصله ۱۰ دقیقه است و با خاموش‌شدن برنامه، ارسال‌ها متوقف می‌شوند تا دوباره اجرا شود."},
+    "secretary": {"page": "p2", "label": "🧑‍💼 منشی", "kind": "toggle",
+                  "short": "جواب خودکار پیوی وقتی آنلاین نیستی",
+                  "desc": "🧑‍💼 **منشی**\n\nبه پیوی‌ها با متن منشی جواب می‌دهد؛ برای هر نفر حداکثر هر ۶ ساعت یک‌بار.\nمتن و ساعت کاری با دستور `.منشی` تنظیم می‌شود."},
+    "stay_online": {"page": "p2", "label": "🟢 آنلاین ماندن", "kind": "toggle",
+                    "short": "همیشه آنلاین دیده شدن",
+                    "desc": "🟢 **آنلاین ماندن**\n\nهر ۱۲۰ ثانیه یک سیگنال می‌فرستد تا اکانت همیشه آنلاین دیده شود.\n\n⚠️ در نسخه کم‌مصرف پیش‌فرض غیرفعاله؛ برای روشن شدن قبل از اجرا `export ENABLE_BG_LOOPS=1` بزن."},
+    "react_chat": {"page": "p2", "label": "😊 واکنش پیوی", "kind": "toggle",
+                   "short": "واکنش خودکار به پیام‌های پیوی",
+                   "desc": "😊 **واکنش پیوی**\n\nبه پیام‌های پیوی، ایموجی تعیین‌شده را واکنش می‌گذارد.\nایموجی با دستور `.واکنش` تنظیم می‌شود."},
+    "react_channels": {"page": "p2", "label": "📢 واکنش کانال", "kind": "nav",
+                       "short": "واکنش خودکار به پست‌های کانال‌های انتخابی",
+                       "desc": "📢 **واکنش کانال**\n\nکانال‌هایی که انتخاب کنی، برای هر پست جدید واکنش خودکار می‌گیرند.",
+                       "nav": [("📋 انتخاب کانال‌ها", "ls", "x", "0")]},
+    "read_all": {"page": "p2", "label": "📖 خواندن همه", "kind": "nav",
+                 "short": "علامت‌زدن همه‌ی چت‌ها به‌عنوان خوانده‌شده",
+                 "desc": "📖 **خواندن همه**\n\nهمه‌ی چت‌ها را یک‌جا به‌عنوان خوانده‌شده علامت می‌زند.",
+                 "nav": [("📖 خواندن همه‌ی چت‌ها", "rd", "", "")]},
+    "fake_action": {"page": "p2", "label": "🎭 فیک اکشن", "kind": "nav",
+                    "short": "نمایش تایپ، ضبط ویس یا بازی ساختگی",
+                    "desc": "🎭 **فیک اکشن**\n\nیک وضعیت ساختگی (تایپ، ویس، ویدیو، عکس، بازی) در چت نشان می‌دهد.\nفقط داخل چت کار می‌کند؛ پنل را از همان چت باز کن.",
+                    "nav": [("🎭 شروع فیک اکشن", "in", "act", "")]},
+
+    # ── صفحه ۳: بازی ──
+    "meow": {"page": "p3", "label": "🐱 میو", "kind": "toggle", "chat": True,
+             "short": "ارسال خودکار کلمات میویی",
+             "desc": "🐱 **میو خودکار**\n\nکلمات میویی را در این چت می‌فرستد و زمان کولداون را از پاسخ ربات تشخیص می‌دهد.\nبرای چند چت، از «📋 چت‌ها» استفاده کن.",
+             "nav": [("📋 چت‌ها", "ls", "m", "0")]},
+    "fish": {"page": "p3", "label": "🐟 ماهی", "kind": "toggle", "chat": True,
+             "short": "ماهی‌گیری خودکار طبق تنظیم غذا/فروش/یخچال",
+             "desc": "🐟 **ماهی‌گیری خودکار**\n\nدر این چت ماهی‌گیری می‌کند و طبق تنظیم (غذا، فروش یا یخچال) دکمه‌های ربات را می‌زند.\nبرای چند چت، از «📋 چت‌ها» استفاده کن.",
+             "nav": [("📋 چت‌ها", "ls", "f", "0"), ("⚙️ تنظیمات ماهی", "ps", "fish", "")]},
+    "fridge": {"page": "p3", "label": "🧊 یخچال", "kind": "nav",
+               "short": "پختن ماهی خام و فروش یا غذادادن",
+               "desc": "🧊 **یخچال خودکار**\n\nماهی‌های خام را می‌پزد و بعد می‌فروشد یا به پیشی می‌دهد. اگر یخچال خالی شود، خودش می‌خوابد.\nچت‌های فعال را از دکمه‌ی زیر انتخاب کن.",
+               "nav": [("📋 چت‌ها", "ls", "r", "0"), ("⚙️ تنظیمات یخچال", "ps", "fridge", "")]},
+    "catch": {"page": "p3", "label": "🐈 نجات گربه", "kind": "toggle", "chat": True,
+              "short": "نجات خودکار گربه‌ی خیابونی",
+              "desc": "🐈 **نجات خودکار گربه**\n\nبه محض ظاهر شدن گربه‌ی خیابونی در این چت، دکمه‌ی نجات را می‌زند.\nتاخیر و تعداد کلیک با `/autocatch` تنظیم می‌شود.",
+              "nav": [("📋 چت‌ها", "ls", "c", "0")]},
+    "autobat": {"page": "p3", "label": "🦇 شکار خفاش", "kind": "toggle", "chat": True,
+                "short": "تشخیص کد خفاش و ارسال ایموجی درست",
+                "desc": "🦇 **شکار خودکار خفاش**\n\nپیام خفاش را در همین چت تشخیص می‌دهد و ایموجی متناظر را با تأخیر انتخاب‌شده می‌فرستد.\nتنظیم تأخیر: `/autobat delay 2`\nراهنمای کامل: `/autobat`.",
+                "nav": [("📋 چت‌ها", "ls", "b", "0")]},
+
+
+    # ── صفحه ۴: امنیت و ظاهر ──
+    "anti_delete": {"page": "p4", "label": "🗑 ضد حذف", "kind": "toggle",
+                    "short": "پیام حذف‌شده‌ی پیوی را در Saved نگه می‌دارد",
+                    "desc": "🗑 **ضد حذف**\n\nاگر کسی در پیوی پیامی را حذف کند، نسخه‌ی آن در Saved Messages ذخیره می‌شود."},
+    "anti_edit": {"page": "p4", "label": "✏️ ضد ویرایش", "kind": "toggle",
+                  "short": "متن قبل از ویرایش پیام را نگه می‌دارد",
+                  "desc": "✏️ **ضد ویرایش**\n\nمتن قبلی پیام‌های ویرایش‌شده‌ی طرف مقابل را ذخیره می‌کند."},
+    "pm_lock": {"page": "p4", "label": "🔒 قفل پیوی", "kind": "toggle",
+                "short": "پیام ناشناس‌ها را برای خودت حذف می‌کند",
+                "desc": "🔒 **قفل پیوی**\n\nپیام افرادی که مخاطب تو نیستند، برای خودت حذف می‌شود.\nدوست‌ها معاف‌اند (`.دوست`)."},
+    "word_filter": {"page": "p4", "label": "🚫 فیلتر کلمات", "kind": "toggle",
+                    "short": "حذف پیام‌های پیوی حاوی کلمات سیاه",
+                    "desc": "🚫 **فیلتر کلمات**\n\nپیام‌های پیوی که شامل کلمات سیاه باشند برای خودت حذف می‌شوند.\nمدیریت: `.فیلتر افزودن کلمه` / `.فیلتر حذف` / `.فیلتر لیست`"},
+    "force_join": {"page": "p4", "label": "📣 عضویت اجباری", "kind": "toggle",
+                   "short": "قبل از پاسخ در پیوی، جوین کانال‌ها چک می‌شود",
+                   "desc": "📣 **عضویت اجباری**\n\nاگر طرف مقابل عضو کانال‌های اجباری نباشد، به‌جای منشی پیام جوین می‌گیرد.\nمدیریت: `.عضویت افزودن @channel` / `.عضویت لیست`\nمتن: `.عضویت متن ...`"},
+    "anti_login": {"page": "p4", "label": "🔐 آنتی‌لاگین", "kind": "toggle",
+                   "short": "کد ورود را به Saved می‌فرستد و نشست‌های جدید را قطع می‌کند",
+                   "desc": "🔐 **آنتی‌لاگین**\n\nپیام کد ورود تلگرام (از 777000) را به Saved فوروارد می‌کند و نشست‌های دیگر را قطع می‌کند.\n\n⚠️ فقط در صورت نیاز روشن کن."},
+    "first_comment": {"page": "p2", "label": "💬 کامنت اول", "kind": "toggle",
+                      "short": "کامنت خودکار زیر پست کانال‌های انتخابی",
+                      "desc": "💬 **کامنت اول**\n\nزیر پست‌های جدید کانال‌های انتخابی، متن تنظیم‌شده را کامنت می‌کند.\nافزودن کانال: داخل کانال `.کامنتاول افزودن`\nمتن: `.کامنتاول متن 🔥`"},
+    "textmode": {"page": "p2", "label": "✍️ حالت متن", "kind": "nav",
+                 "short": "بولد/ایتالیک/اسپویلر روی پیام‌های خروجی",
+                 "desc": "✍️ **حالت متن**\n\nپیام‌های خروجی را با استایل انتخابی فرمت می‌کند.\n`.حالت بولد` · `.حالت ایتالیک` · `.حالت اسپویلر` · `.حالت مونو` · `.حالت کد`\nخاموش: `.حالت خاموش`\nیک‌باره: `.بولد سلام` یا ریپلای + `.بولد`"},
+    "tabchi": {"page": "p2", "label": "📣 تبچی", "kind": "nav",
+               "short": "ارسال همگانی بنر به گروه‌های انتخابی",
+               "desc": "📣 **تبچی ساده**\n\n`.تبچی افزودن` داخل گروه · `.تبچی لیست`\n`.تبچی تاخیر 10` · `.تبچی ارسال متن بنر`\n`.تبچی توقف` · `.تبچی وضعیت`"},
+    "welcome": {"page": "p4", "label": "👋 خوش‌آمدگویی", "kind": "nav",
+                "short": "خوش‌آمد به عضو جدید گروه‌های انتخابی",
+                "desc": "👋 **خوش‌آمدگویی**\n\nبرای گروه‌های انتخابی، به هر عضو جدید پیام خوش‌آمد می‌دهد.\nمتن با دستور `.خوشامد` تنظیم می‌شود.",
+                "nav": [("📋 انتخاب گروه‌ها", "ls", "w", "0")]},
+}
+
+# قابلیت‌هایی که برای هر چت جدا هستن (روشن/خاموش فقط همین چت)
+# فقط برای نمایش هشدار «از داخل چت باز کن»
+
+def _btn(text, data, color=None):
+    b = Button.inline(text, data)
+    if color and HAS_STYLE:
+        try:
+            b.style = types.KeyboardButtonStyle(**{_COLORS[color]: True})
+        except Exception:
+            pass
+    return b
+
+
+def _is_on(uid: int, ctx: int, feat: str) -> bool:
+    if feat in extras.FLAG_INFO:
+        return extras.flag_on(uid, feat)
+    if feat == "show":
+        return not get_show_mode(uid)  # حالت مخفی وقتی روشنه که نمایش خاموش باشه
+    if feat == "clock":
+        return clock_is_active(uid)
+    if feat == "meow":
+        from modules.automeow import get_chat_meow_mode
+        return get_chat_meow_mode(uid, str(ctx))[0] in ("instant", "schedule")
+    if feat == "fish":
+        from modules.autofish import get_chat_fish_mode
+        return bool(get_chat_fish_mode(uid, str(ctx)).get("active"))
+    if feat == "catch":
+        from modules.autocatch import get_catch_cfg
+        return bool(get_catch_cfg(uid).get(str(ctx), {}).get("status"))
+    if feat == "autobat":
+        from modules.autobat import get_bat_cfg
+        return bool(get_bat_cfg(uid).get(str(ctx), {}).get("status"))
+    return False
+
+
+def build_main(owner, uid, ctx=0):
+    kb = [
+        [_btn("👤 حساب کاربری", up._cb(owner, "acc", "", "", ctx), "b"),
+         _btn("🎛 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "b")],
+        [_btn("❌ بستن پنل", up._cb(owner, "cl", "", "", ctx), "r")],
+    ]
+    text = BANNER_TEXT + "🎛 **پنل مدیریت**\n👇 یکی از گزینه‌ها را انتخاب کنید:"
+    return text, kb
+
+
+def build_self_manager_menu(owner, uid, ctx=0):
+    kb = [
+        [_btn("🌐 عمومی", up._cb(owner, "cg", "p1", "", ctx), "b"),
+         _btn("🤖 خودکار", up._cb(owner, "cg", "p2", "", ctx), "b")],
+        [_btn("🎮 بازی", up._cb(owner, "cg", "p3", "", ctx), "b"),
+         _btn("🛡 امنیت و ظاهر", up._cb(owner, "cg", "p4", "", ctx), "b")],
+        [_btn("🔙 منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")],
+    ]
+    return BANNER_TEXT + "🎛 **مدیریت سلف‌بات**\n👇 یکی از بخش‌ها را انتخاب کن:", kb
+
+
+def build_page(owner, uid, ctx, key):
+    if key == "acc":
+        return build_account_page(owner, uid, ctx)
+    if key == "sm":
+        return build_self_manager_menu(owner, uid, ctx)
+    key = LEGACY_PAGES.get(key, key)
+    if key not in PAGES:
+        key = "p1"
+
+    icon, name = PAGES[key]
+    feats = [fid for fid, f in FEATURES.items() if f["page"] == key]
+
+    lines = [f"• **{FEATURES[fid]['label']}**: {FEATURES[fid]['short']}" for fid in feats]
+    text = BANNER_TEXT + f"{icon} **{name}**\n\n" + "\n".join(lines) + "\n\n👇 برای توضیح و تنظیم، قابلیت را انتخاب کن:"
+
+    kb, row = [], []
+    for fid in feats:
+        row.append(_btn(FEATURES[fid]["label"], up._cb(owner, "desc", fid, key, ctx), "g"))
+        if len(row) == 2:
+            kb.append(row)
+            row = []
+    if row:
+        kb.append(row)
+
+    tabs = []
+    for k, (ic, _) in PAGES.items():
+        n = list(PAGES).index(k) + 1
+        tabs.append(_btn(f"「{n}」" if k == key else str(n), up._cb(owner, "cg", k, "", ctx), "b"))
+    kb.append(tabs)
+    kb.append([_btn("🔙 مدیریت سلف", up._cb(owner, "sm", "", "", ctx), "r"),
+               _btn("❌ بستن", up._cb(owner, "cl", "", "", ctx), "r")])
+    return text, kb
+
+
+def build_feature_page(owner, uid, ctx, feat_id, page):
+    f = FEATURES.get(feat_id)
+    if f is None:
+        return BANNER_TEXT + "⚠️ قابلیت پیدا نشد.", [[_btn("🔙 بازگشت", up._cb(owner, "cg", "p1", "", ctx), "r")]]
+
+    back_page = f["page"]
+    kb = []
+    status = ""
+
+    if f["kind"] == "run":
+        kb.append([_btn("🚀 اجرا کن", up._cb(owner, "tog", feat_id, back_page, ctx), "b")])
+    elif f["kind"] == "toggle":
+        on = _is_on(uid, ctx, feat_id)
+        kb.append([_btn("❌ خاموش کن" if on else "✅ روشن کن",
+                        up._cb(owner, "tog", feat_id, back_page, ctx), "r" if on else "g")])
+        status = f"\n\nوضعیت: {'✅ روشن' if on else '❌ خاموش'}"
+        if f.get("chat") and not ctx:
+            status += "\n⚠️ این قابلیت برای هر چت جداست؛ پنل را از داخل همان چت باز کن."
+
+    for label, cmd, a, b in f.get("nav", []):
+        kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
+
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "cg", back_page, "", ctx), "r")])
+    return BANNER_TEXT + f["desc"] + status, kb
+
+
+def build_account_page(owner, uid, ctx=0):
+    me = _me.get(uid)
+    name_ = getattr(me, "first_name", "کاربر") if me else "کاربر"
+    uname = f"@{getattr(me, 'username', '')}" if me and getattr(me, "username", None) else "ندارد"
+
+    try:
+        with open("bot_data.json", encoding="utf-8") as f:
+            data = json.load(f)
+        exp = data.get("users", {}).get(str(owner), {}).get("subscription_expire", 0)
+        if exp == -1:
+            sub_str = "دائمی"
+        elif exp > time.time():
+            rem = exp - time.time()
+            sub_str = f"{int(rem // 86400)} روز و {int((rem % 86400) // 3600)} ساعت"
+        else:
+            sub_str = "منقضی شده"
+    except Exception:
+        sub_str = "نامشخص"
+
+    kb = [
+        [_btn(name_, up._cb(owner, "noop", "", "", ctx), "g"), _btn("اسم", up._cb(owner, "noop", "", "", ctx), "b")],
+        [_btn(str(owner), up._cb(owner, "noop", "", "", ctx), "g"), _btn("آیدی عددی", up._cb(owner, "noop", "", "", ctx), "b")],
+        [_btn(uname, up._cb(owner, "noop", "", "", ctx), "g"), _btn("یوزرنیم", up._cb(owner, "noop", "", "", ctx), "b")],
+        [_btn(sub_str, up._cb(owner, "noop", "", "", ctx), "g"), _btn("انقضا", up._cb(owner, "noop", "", "", ctx), "b")],
+        [_btn("🔙 بازگشت", up._cb(owner, "mn", "", "", ctx), "r")],
+    ]
+    return BANNER_TEXT + "👤 **حساب کاربری شما**\n\n👇 اطلاعات حساب:", kb
+
+
+async def prefetch(client, uid, owner=None):
+    if uid not in _me:
+        try:
+            _me[uid] = await client.get_me()
+        except Exception:
+            pass
+
+
+async def _edit(ev, text, kb):
+    """ویرایش پنل متنی از طریق edit_guard. FloodWait به بیرون پرتاب نمی‌شود."""
+    status, info = await edit_guard.edit_callback(
+        ev, text, buttons=kb, link_preview=False, tag="ltmpanel")
+    if status == edit_guard.ERROR:
+        print(f"[!] [LTMPANEL] edit error: {type(info).__name__}: {info}")
+    return status
+
+
+_ACTIONS = {
+    "ty": ("typing", "⌨️ تایپ"), "vo": ("record-audio", "🎙 ویس"),
+    "vi": ("record-video", "🎥 ویدیو"), "ph": ("photo", "📷 عکس"), "ga": ("game", "🎮 بازی"),
+}
+_FAKE_SECS = 10
+_LIST_BACK = {"m": "meow", "f": "fish", "r": "fridge", "c": "catch", "b": "autobat", "x": "react_channels", "w": "welcome"}
+_dlg_cache = {}
+
+
+async def _dialogs(client, uid, force=False):
+    """لیست گروه‌ها و کانال‌ها؛ ۵ دقیقه کش می‌شه تا هر بار درخواست شبکه نزنه."""
+    now = time.time()
+    hit = _dlg_cache.get(uid)
+    if hit and not force and now - hit[0] < up.DIALOG_CACHE_TTL:
+        return hit[1]
+    items = []
+    async for d in client.iter_dialogs(limit=300):
+        if d.is_channel and not d.is_group:
+            kind = "c"
+        elif d.is_group:
+            kind = "g"
+        else:
+            continue
+        items.append({"id": d.id, "name": d.name or str(d.id), "kind": kind})
+    _dlg_cache[uid] = (now, items)
+    return items
+
+
+def _chat_active(uid, kind, cid) -> bool:
+    if kind == "m":
+        from modules.automeow import get_chat_meow_mode
+        return get_chat_meow_mode(uid, str(cid))[0] in ("instant", "schedule")
+    if kind == "f":
+        from modules.autofish import get_chat_fish_mode
+        return bool(get_chat_fish_mode(uid, str(cid)).get("active"))
+    if kind == "r":
+        from modules.autofridge import get_chat_fridge_mode
+        return bool(get_chat_fridge_mode(uid, str(cid)).get("active"))
+    if kind == "c":
+        from modules.autocatch import get_catch_cfg
+        return bool(get_catch_cfg(uid).get(str(cid), {}).get("status"))
+    if kind == "b":
+        from modules.autobat import get_bat_cfg
+        return bool(get_bat_cfg(uid).get(str(cid), {}).get("status"))
+    if kind == "x":
+        return extras.chat_list_has(uid, "react_channels", cid)
+    if kind == "w":
+        return extras.chat_list_has(uid, "welcome_chats", cid)
+    return False
+
+
+async def _toggle_chat(client, uid, kind, cid) -> bool:
+    """روشن/خاموش کردن یه قابلیت برای یه چت؛ وضعیت جدید رو برمی‌گردونه."""
+    p = up._prefs(uid)
+    c = str(cid)
+    if kind == "m":
+        from modules import automeow as am
+        if am.get_chat_meow_mode(uid, c)[0] in ("instant", "schedule"):
+            am.set_chat_meow_mode(uid, c, "off")
+            await am.stop_automeow(client, cid, clear_scheduled=True)
+            return False
+        await am.stop_automeow(client, cid)
+        if p["meow_mode"] == "schedule":
+            am.set_chat_meow_mode(uid, c, "schedule", up.MEOW_SCHEDULE_COUNT)
+            asyncio.create_task(am.start_automeow_schedule(client, cid, target_count=up.MEOW_SCHEDULE_COUNT))
+        else:
+            am.set_chat_meow_mode(uid, c, "instant", 1)
+            await am.start_automeow(client, cid)
+        return True
+    if kind == "f":
+        from modules import autofish as af
+        if af.get_chat_fish_mode(uid, c).get("active"):
+            af.set_chat_fish_mode(uid, c, "feed", "off")
+            await af.stop_autofish(client, cid, clear_scheduled=True)
+            return False
+        af.set_chat_fish_mode(uid, c, p["fish_action"], p["fish_mode"], 1)
+        await af.stop_autofish(client, cid, clear_scheduled=True)
+        if p["fish_mode"] == "schedule":
+            asyncio.create_task(af.start_autofish_schedule(client, cid))
+        else:
+            await af.start_autofish(client, cid)
+        return True
+    if kind == "r":
+        from modules import autofridge as ar
+        if ar.get_chat_fridge_mode(uid, c).get("active"):
+            ar.set_chat_fridge_mode(uid, c, "sell", "off")
+            await ar.stop_autofridge(client, cid, clear_scheduled=True)
+            return False
+        ar.set_chat_fridge_mode(uid, c, p["fridge_action"], p["fridge_mode"], 1)
+        await ar.stop_autofridge(client, cid, clear_scheduled=True)
+        if p["fridge_mode"] == "schedule":
+            asyncio.create_task(ar.start_autofridge_schedule(client, cid))
+        else:
+            await ar.start_autofridge(client, cid)
+        return True
+    if kind == "c":
+        from modules.autocatch import get_catch_cfg, set_catch_cfg
+        cfg = get_catch_cfg(uid)
+        st = bool(cfg.get(c, {}).get("status"))
+        cfg.setdefault(c, {})["status"] = not st
+        set_catch_cfg(uid, cfg)
+        return not st
+    if kind == "b":
+        from modules.autobat import get_bat_cfg, set_bat_cfg
+        cfg = get_bat_cfg(uid)
+        st = bool(cfg.get(c, {}).get("status"))
+        cfg.setdefault(c, {"delay": 1})["status"] = not st
+        set_bat_cfg(uid, cfg)
+        return not st
+    if kind == "x":
+        return extras.toggle_chat_list(uid, "react_channels", cid)
+    if kind == "w":
+        return extras.toggle_chat_list(uid, "welcome_chats", cid)
+    raise ValueError("kind invalid")
+
+
+def _list_page(owner, uid, ctx, kind, page, items):
+    want = "c" if kind == "x" else "g"
+    rows = [i for i in items if i["kind"] == want]
+    per = up.GROUPS_PER_PAGE
+    pages = max(1, (len(rows) + per - 1) // per)
+    page = max(0, min(page, pages - 1))
+    kb = []
+    for it in rows[page * per:(page + 1) * per]:
+        on = _chat_active(uid, kind, it["id"])
+        kb.append([_btn(("✅ " if on else "▫️ ") + it["name"][:22],
+                        up._cb(owner, "lt", kind, f"{page}:{it['id']}", ctx), "g" if on else "b")])
+    nav = []
+    if page > 0:
+        nav.append(_btn("⬅️ قبلی", up._cb(owner, "ls", kind, str(page - 1), ctx), "b"))
+    nav.append(_btn(f"{page + 1}/{pages}", up._cb(owner, "noop", "", "", ctx), "b"))
+    if page < pages - 1:
+        nav.append(_btn("بعدی ➡️", up._cb(owner, "ls", kind, str(page + 1), ctx), "b"))
+    kb.append(nav)
+    kb.append([_btn("🔄 بروزرسانی لیست", up._cb(owner, "lr", kind, str(page), ctx), "b")])
+    back = _LIST_BACK[kind]
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "desc", back, FEATURES[back]["page"], ctx), "r")])
+    title = up.KIND_NAMES.get(kind, "")
+    if rows:
+        body = "برای روشن/خاموش کردن، روی هر مورد بزن:"
+    else:
+        body = "موردی پیدا نشد. اگه تازه عضو شدی، «بروزرسانی لیست» رو بزن."
+    return BANNER_TEXT + f"{title}\n\n{body}", kb
+
+
+def _font_page(owner, uid, ctx):
+    cur = str(get_font(uid))
+    kb, row = [], []
+    for i, nm in enumerate(FONT_NAMES):
+        on = cur == str(i)
+        row.append(_btn(("✅ " if on else "") + nm, up._cb(owner, "cs", str(i), "", ctx), "g" if on else "b"))
+        if len(row) == 2:
+            kb.append(row)
+            row = []
+    if row:
+        kb.append(row)
+    on_r = cur == "random"
+    kb.append([_btn(("✅ " if on_r else "") + "🎲 تصادفی", up._cb(owner, "cs", "r", "", ctx), "g" if on_r else "b")])
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "desc", "clock", "p1", ctx), "r")])
+    return BANNER_TEXT + "🔤 **فونت ساعت**\n\nفونت اعداد ساعتی که کنار اسمت نشون داده می‌شه رو انتخاب کن:", kb
+
+
+async def _fake_action(client, chat_id, action, secs):
+    try:
+        async with client.action(chat_id, action):
+            await asyncio.sleep(secs)
+    except Exception:
+        pass
+
+
+async def _full_reset(client, uid) -> int:
+    """همه‌ی تسک‌ها و تنظیمات این حساب رو پاک می‌کنه (قبلاً لوپ‌های میو و ماهی بعد از ریست زنده می‌موندن)."""
+    try:
+        if clock_is_active(uid):
+            from modules.clock import stop as clock_stop
+            await clock_stop(uid, client)
+    except Exception:
+        pass
+    for name in ("bio_clock", "stay_online"):
+        try:
+            await extras._stop_loop(client, uid, name)
+        except Exception:
+            pass
+    regs = []
+    for mod, attr in (("modules.automeow", "active_meow_loops"), ("modules.autofish", "fish_tasks"),
+                      ("modules.autofridge", "fridge_tasks"), ("modules.self_repeat", "_tasks")):
+        try:
+            regs.append(getattr(__import__(mod, fromlist=[attr]), attr))
+        except Exception:
+            pass
+    for reg in regs:
+        for key in [k for k in list(reg) if isinstance(k, tuple) and k and k[0] == uid]:
+            t = reg.pop(key, None)
+            if t is not None and not t.done():
+                t.cancel()
+    n = extras.reset_user_settings(uid)
+    try:
+        from modules.autobat import _bat_cfg_cache
+        _bat_cfg_cache.pop(uid, None)
+    except Exception:
+        pass
+    _dlg_cache.pop(uid, None)
+    return n
+
+
+def _prefs_page(owner, uid, ctx, kind):
+    prefs = up._prefs(uid)
+    is_fish = kind == "fish"
+    title = "🐟 تنظیمات ماهی‌گیری" if is_fish else "🧊 تنظیمات یخچال"
+    action_key = "fish_action" if is_fish else "fridge_action"
+    mode_key = "fish_mode" if is_fish else "fridge_mode"
+    actions = [("feed", "🐱 غذادادن"), ("sell", "💰 فروش")]
+    if is_fish:
+        actions.append(("fridge", "🧊 انتقال به یخچال"))
+    current_action = prefs.get(action_key, "feed" if is_fish else "sell")
+    current_mode = prefs.get(mode_key, "instant")
+    kb = []
+    for value, label in actions:
+        mark = "✅ " if current_action == value else ""
+        kb.append([_btn(mark + label, up._cb(owner, "pa", kind, value, ctx), "g" if current_action == value else "b")])
+    for value, label in (("instant", "⚡ لحظه‌ای"), ("schedule", "📅 زمان‌دار")):
+        mark = "✅ " if current_mode == value else ""
+        kb.append([_btn(mark + label, up._cb(owner, "pt", kind, value, ctx), "g" if current_mode == value else "b")])
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "desc", kind, "p3", ctx), "r")])
+    body = (f"{title}\n\n"
+            f"نوع عملیات فعلی: **{current_action}**\n"
+            f"حالت اجرا: **{'لحظه‌ای' if current_mode == 'instant' else 'زمان‌دار'}**\n\n"
+            "این تنظیمات برای شروع بعدی این قابلیت استفاده می‌شوند؛ چت‌های فعال فعلی تغییر نمی‌کنند.")
+    return BANNER_TEXT + body, kb
+
+
+async def handle(ev, client, owner, uid, cmd, a, b, ctx):
+    """دکمه‌های «اجرا»، روشن/خاموش‌های پنل جدید، لیست چت‌ها و ابزارها؛ بقیه به userpanel می‌رسه."""
+    # ── تنظیمات پیش‌فرض ماهی و یخچال ──
+    if cmd == "ps":
+        if a not in ("fish", "fridge"):
+            await ev.answer("⚠️ تنظیم نامعتبره.", alert=True)
+            return True
+        text, kb = _prefs_page(owner, uid, ctx, a)
+        await _edit(ev, text, kb)
+        await ev.answer()
+        return True
+    if cmd in ("pa", "pt"):
+        if a not in ("fish", "fridge"):
+            await ev.answer("⚠️ تنظیم نامعتبره.", alert=True)
+            return True
+        if cmd == "pa":
+            allowed = ("feed", "sell", "fridge") if a == "fish" else ("feed", "sell")
+            if b not in allowed:
+                await ev.answer("⚠️ عملیات نامعتبره.", alert=True)
+                return True
+            key = "fish_action" if a == "fish" else "fridge_action"
+        else:
+            if b not in ("instant", "schedule"):
+                await ev.answer("⚠️ حالت نامعتبره.", alert=True)
+                return True
+            key = "fish_mode" if a == "fish" else "fridge_mode"
+        up._set_pref(uid, key, b)
+        text, kb = _prefs_page(owner, uid, ctx, a)
+        await _edit(ev, text, kb)
+        await ev.answer("✅ تنظیمات ذخیره شد؛ روی اجرای بعدی اعمال می‌شود.")
+        return True
+
+    # ── لیست چت‌ها (میو، ماهی، یخچال، نجات، خفاش، واکنش کانال، خوش‌آمدگویی) ──
+    if cmd in ("ls", "lr", "lt"):
+        kind = a
+        if kind not in _LIST_BACK:
+            await ev.answer("⚠️ نوع لیست نامعتبره.", alert=True)
+            return True
+        toast = None
+        if cmd == "lt":
+            try:
+                page_s, cid_s = b.split(":", 1)
+                page, cid = int(page_s), int(cid_s)
+            except ValueError:
+                await ev.answer("⚠️ دکمه نامعتبره.", alert=True)
+                return True
+            try:
+                now_on = await _toggle_chat(client, uid, kind, cid)
+                toast = "🟢 روشن شد" if now_on else "🔴 خاموش شد"
+            except Exception as e:
+                await ev.answer(f"❌ خطا: {str(e)[:120]}", alert=True)
+                return True
+        else:
+            try:
+                page = int(b or 0)
+            except ValueError:
+                page = 0
+            if cmd == "lr":
+                toast = "🔄 لیست بروز شد"
+        try:
+            items = await _dialogs(client, uid, force=(cmd == "lr"))
+        except Exception as e:
+            await ev.answer(f"❌ گرفتن لیست چت‌ها ناموفق بود: {str(e)[:100]}", alert=True)
+            return True
+        text, kb = _list_page(owner, uid, ctx, kind, page, items)
+        await _edit(ev, text, kb)
+        await ev.answer(toast) if toast else await ev.answer()
+        return True
+
+    # ── خواندن همه ──
+    if cmd == "rd":
+        await ev.answer("📖 در حال علامت‌زدن...")
+        n = await extras.read_all(client)
+        text = BANNER_TEXT + f"📖 **خواندن همه**\n\n✅ {n} چت به‌عنوان خوانده‌شده علامت خورد."
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "desc", "read_all", "p2", ctx), "r")]]
+        await _edit(ev, text, kb)
+        return True
+
+    # ── فیک اکشن ──
+    if cmd in ("in", "ia"):
+        if not ctx:
+            await ev.answer("⚠️ پنل رو با `.پنل` از داخل همون چت باز کن.", alert=True)
+            return True
+        if cmd == "in":
+            kb = []
+            row = []
+            for key, (_, label) in _ACTIONS.items():
+                row.append(_btn(label, up._cb(owner, "ia", key, "", ctx), "b"))
+                if len(row) == 2:
+                    kb.append(row)
+                    row = []
+            if row:
+                kb.append(row)
+            kb.append([_btn("🔙 بازگشت", up._cb(owner, "desc", "fake_action", "p2", ctx), "r")])
+            await _edit(ev, BANNER_TEXT + f"🎭 **فیک اکشن**\n\nیکی رو انتخاب کن؛ {_FAKE_SECS} ثانیه توی چت نشون داده می‌شه:", kb)
+            await ev.answer()
+            return True
+        action, label = _ACTIONS.get(a, (None, None))
+        if not action:
+            await ev.answer("⚠️ نوع اکشن نامعتبره.", alert=True)
+            return True
+        asyncio.create_task(_fake_action(client, ctx, action, _FAKE_SECS))
+        await ev.answer(f"🎭 {label} برای {_FAKE_SECS} ثانیه فعال شد")
+        return True
+
+    # ── فونت ساعت ──
+    if cmd in ("cf", "cs"):
+        toast = None
+        if cmd == "cs":
+            if a == "r":
+                set_font(uid, "random")
+            else:
+                try:
+                    idx = int(a)
+                except ValueError:
+                    idx = -1
+                if not 0 <= idx < len(FONT_NAMES):
+                    await ev.answer("⚠️ فونت نامعتبره.", alert=True)
+                    return True
+                set_font(uid, idx)
+            toast = "✅ فونت ذخیره شد"
+        text, kb = _font_page(owner, uid, ctx)
+        await _edit(ev, text, kb)
+        await ev.answer(toast) if toast else await ev.answer()
+        return True
+
+    # ── بازنشانی ──
+    if cmd == "rs":
+        if a != "y":
+            text = BANNER_TEXT + ("♻️ **بازنشانی تنظیمات**\n\n⚠️ همه‌ی تنظیمات این حساب پاک می‌شه و میو، ماهی، یخچال، ساعت و بقیه‌ی "
+                                  "قابلیت‌های روشن خاموش می‌شن.\nورود و اشتراکت دست‌نخورده می‌مونه.\n\nمطمئنی؟")
+            kb = [[_btn("✅ بله، بازنشانی کن", up._cb(owner, "rs", "y", "", ctx), "r")],
+                  [_btn("🔙 انصراف", up._cb(owner, "desc", "reset", "p1", ctx), "b")]]
+            await _edit(ev, text, kb)
+            await ev.answer()
+            return True
+        await ev.answer("♻️ در حال بازنشانی...")
+        n = await _full_reset(client, uid)
+        text = BANNER_TEXT + f"♻️ **بازنشانی انجام شد**\n\n{n} فایل تنظیمات پاک شد و همه‌ی قابلیت‌ها خاموش شدن."
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "cg", "p1", "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        return True
+
+    if cmd != "tog":
+        return False
+    if a in ("meow", "fish", "catch", "autobat") and not ctx:
+        await ev.answer("⚠️ این قابلیت برای هر چت جداست؛ پنل را با دستور `.پنل` از داخل همان چت باز کن.", alert=True)
+        return True
+    page = FEATURES.get(a, {}).get("page", "p1")
+
+    # ── اجرای لحظه‌ای: پینگ و اطلاعات ──
+    if a == "ping":
+        t = time.perf_counter()
+        await client.get_me()
+        ms = int((time.perf_counter() - t) * 1000)
+        text = BANNER_TEXT + f"📡 **نتیجه پینگ**\n\nپاسخ سرور: `{ms} ms`"
+        kb = [
+            [_btn("🔄 محاسبه مجدد", up._cb(owner, "tog", "ping", page, ctx), "b")],
+            [_btn("🔙 بازگشت", up._cb(owner, "cg", page, "", ctx), "r")],
+        ]
+        await _edit(ev, text, kb)
+        await ev.answer("✅ محاسبه شد")
+        return True
+
+    if a == "info":
+        me = await client.get_me()
+        name = f"{getattr(me, 'first_name', '') or ''} {getattr(me, 'last_name', '') or ''}".strip()
+        uname = f"@{me.username}" if getattr(me, "username", None) else "ندارد"
+        phone = f"+{me.phone}" if getattr(me, "phone", None) else "نامشخص"
+        text = BANNER_TEXT + (
+            "👤 **اطلاعات حساب**\n\n"
+            f"• **اسم:** {name}\n"
+            f"• **یوزرنیم:** {uname}\n"
+            f"• **آیدی:** `{uid}`\n"
+            f"• **شماره:** `{phone}`"
+        )
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "cg", page, "", ctx), "r")]]
+        await _edit(ev, text, kb)
+        await ev.answer("✅")
+        return True
+
+    # ── روشن/خاموش فلگ‌های ساده و حالت مخفی ──
+    if a in extras.FLAG_INFO:
+        val = await extras.toggle_flag(client, uid, a)
+        if a in ("stay_online", "bio_clock") and not val and not extras.BG_LOOPS_ENABLED:
+            msg = "🔴 در نسخه کم‌مصرف غیرفعاله؛ با ENABLE_BG_LOOPS=1 فعال می‌شه."
+        else:
+            msg = f"{FEATURES[a]['label']}: {'روشن' if val else 'خاموش'}"
+    elif a == "show":
+        new_show = not get_show_mode(uid)
+        set_show_mode(uid, new_show)
+        msg = "👁 حالت مخفی " + ("خاموش شد" if new_show else "روشن شد")
+    elif a == "autobat":
+        from modules.autobat import get_bat_cfg, set_bat_cfg
+        cfg = get_bat_cfg(uid)
+        key = str(ctx)
+        current = bool(cfg.get(key, {}).get("status"))
+        cfg.setdefault(key, {"delay": 1})["status"] = not current
+        set_bat_cfg(uid, cfg)
+        msg = "🦇 شکار خفاش " + ("روشن شد" if not current else "خاموش شد")
+    else:
+        # meow / fish / catch / clock و ... در userpanel هندل می‌شن
+        return False
+
+    text, kb = build_feature_page(owner, uid, ctx, a, page)
+    await _edit(ev, text, kb)
+    await ev.answer(msg)
+    return True
+
+
+async def make_result(ev, text, kb, media=None):
+    """ساخت نتیجه‌ی Inline با GIF کش‌شده؛ در نبود رسانه، نتیجه متنی می‌ماند."""
+    if media is not None:
+        try:
+            return await ev.builder.document(
+                media,
+                title="پنل مدیریت MeowAce",
+                description="پنل انیمه‌ای مدیریت سلف‌بات",
+                type="gif",
+                text=text,
+                buttons=kb,
+                link_preview=False,
+                include_media=True,
+            )
+        except Exception as exc:
+            print(f"[!] [LTMPANEL] GIF inline result fallback: {type(exc).__name__}: {exc}")
+    return ev.builder.article(title="پنل مدیریت", description="", text=text, buttons=kb, link_preview=False)
+
+
+def apply():
+    up.CATEGORIES.update(PAGES)
+    up.build_main = build_main
+    up.build_category = build_page
+    up.build_feature_page = build_feature_page

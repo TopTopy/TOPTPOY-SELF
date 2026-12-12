@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>داشبورد · MeowAce</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" />
+<link rel="stylesheet" href="/static/panel.css" />
+<style>
+.toggle-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.toggle-item{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--panel-2);border:1px solid var(--stroke);border-radius:var(--r-sm);padding:10px 12px;cursor:pointer;user-select:none;transition:.15s}
+.toggle-item:hover{border-color:var(--stroke-2)}
+.toggle-item.on{border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.08)}
+.sw{width:40px;height:22px;border-radius:999px;background:#333;position:relative;flex-shrink:0;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.toggle-item.on .sw{background:var(--green)}
+.toggle-item.on .sw::after{right:21px}
+.list-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tag{background:var(--panel-2);border:1px solid var(--stroke);border-radius:999px;padding:4px 10px;font-size:12px;display:inline-flex;align-items:center;gap:6px}
+.tag button{background:none;border:none;color:var(--red);cursor:pointer;font-size:14px;padding:0}
+.row-input{display:flex;gap:8px;margin-top:8px}
+.row-input input,.row-input textarea{flex:1;background:var(--bg-2);border:1px solid var(--stroke);border-radius:10px;color:var(--text);padding:10px 12px;font-family:inherit}
+.row-input button,.btn-mini{background:linear-gradient(135deg,var(--violet),#6d28d9);border:none;color:#fff;border-radius:10px;padding:10px 14px;cursor:pointer;font-family:inherit}
+.log-box{max-height:280px;overflow:auto;font-size:12px;background:var(--bg-2);border-radius:12px;padding:10px;border:1px solid var(--stroke)}
+.log-line{padding:6px 4px;border-bottom:1px solid var(--stroke);display:flex;gap:8px}
+.log-line .t{color:var(--dim);white-space:nowrap}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1a1d24;border:1px solid var(--stroke-2);padding:10px 18px;border-radius:12px;z-index:99;display:none}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{padding:8px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--panel);cursor:pointer;font-size:13px}
+.tab.active{background:rgba(139,92,246,.2);border-color:var(--violet)}
+.panel-sec{display:none}.panel-sec.active{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-badge">🐱</div>
+      <div>MeowAce <span>داشبورد</span></div>
+    </div>
+    <div class="nav-actions">
+      <a class="btn btn-ghost" href="/logout">خروج</a>
+    </div>
+  </div>
+
+  <div class="card hero">
+    <h1>سلام 👋</h1>
+    <p class="sub">کنترل سلف‌بات از وب</p>
+    <div class="chips">
+      <span class="chip"><b class="mono">{{ uid }}</b></span>
+      <span class="chip {% if status=='active' %}ok{% elif status in ('expired','banned') %}bad{% else %}warn{% endif %}">{{ status_fa }}</span>
+      {% if node_id %}<span class="chip violet">نود {{ node_id }}</span>{% endif %}
+      <span class="chip muted">انقضا: {{ expire_str }}</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="grid">
+      <div class="stat"><div class="label">نود</div><div class="value cyan">{{ node_id or '—' }}</div></div>
+      <div class="stat"><div class="label">بار نود</div><div class="value">{{ node_assigned }}/{{ node_cap }}</div></div>
+      <div class="stat"><div class="label">هاست</div><div class="value" style="font-size:14px">{{ node_host or '—' }}</div></div>
+      <div class="stat"><div class="label">نود</div><div class="value">{% if node_alive %}<span class="badge ok">زنده</span>{% else %}<span class="badge bad">آفلاین</span>{% endif %}</div></div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="mods">ماژول‌ها</div>
+    <div class="tab" data-tab="lists">لیست‌ها</div>
+    <div class="tab" data-tab="settings">تنظیمات</div>
+    <div class="tab" data-tab="logs">لاگ زنده</div>
+  </div>
+
+  <div class="card panel-sec active" id="sec-mods">
+    <div class="section-title">⚙️ روشن/خاموش قابلیت‌ها</div>
+    <div class="toggle-grid" id="toggles">
+      {% for key, label in toggle_flags %}
+      <div class="toggle-item {% if flags.get(key) %}on{% endif %}" data-flag="{{ key }}">
+        <span>{{ label }}</span>
+        <div class="sw"></div>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="muted" style="margin-top:12px;font-size:12px">میو/ماهی/یخچال وابسته به چت هستند و از پنل تلگرام کنترل می‌شوند.</p>
+  </div>
+
+  <div class="card panel-sec" id="sec-lists">
+    <div class="section-title">📋 دشمن / دوست / سکوت / فیلتر</div>
+
+    <div style="margin-bottom:16px">
+      <b>🚫 دشمن</b>
+      <div class="list-row" id="list-enemies">
+        {% for id in enemies %}<span class="tag mono">{{ id }} <button onclick="rm('enemies',{{ id }})">×</button></span>{% endfor %}
+      </div>
+      <div class="row-input"><input id="in-enemies" placeholder="آیدی عددی" /><button onclick="add('enemies')">افزودن</button></div>
+    </div>
+
+    <div style="margin-bottom:16px">
+      <b>💚 دوست</b>
+      <div class="list-row" id="list-friends">
+        {% for id in friends %}<span class="tag mono">{{ id }} <button onclick="rm('friends',{{ id }})">×</button></span>{% endfor %}
+      </div>
+      <div class="row-input"><input id="in-friends" placeholder="آیدی عددی" /><button onclick="add('friends')">افزودن</button></div>
+    </div>
+
+    <div style="margin-bottom:16px">
+      <b>🔇 سکوت</b>
+      <div class="list-row" id="list-mutes">
+        {% for id in mutes %}<span class="tag mono">{{ id }} <button onclick="rm('mutes',{{ id }})">×</button></span>{% endfor %}
+      </div>
+      <div class="row-input"><input id="in-mutes" placeholder="آیدی عددی" /><button onclick="add('mutes')">افزودن</button></div>
+    </div>
+
+    <div style="margin-bottom:16px">
+      <b>🚫 کلمات فیلتر</b>
+      <div class="list-row" id="list-filter_words">
+        {% for w in filter_words %}<span class="tag">{{ w }} <button onclick="rm('filter_words','{{ w }}')">×</button></span>{% endfor %}
+      </div>
+      <div class="row-input"><input id="in-filter_words" placeholder="کلمه" /><button onclick="add('filter_words')">افزودن</button></div>
+    </div>
+
+    <div>
+      <b>📣 کانال عضویت اجباری</b>
+      <div class="list-row" id="list-force_join_channels">
+        {% for id in force_join_channels %}<span class="tag mono">{{ id }} <button onclick="rm('force_join_channels',{{ id }})">×</button></span>{% endfor %}
+      </div>
+      <div class="row-input"><input id="in-force_join_channels" placeholder="آیدی کانال (عددی)" /><button onclick="add('force_join_channels')">افزودن</button></div>
+    </div>
+  </div>
+
+  <div class="card panel-sec" id="sec-settings">
+    <div class="section-title">⚡ تنظیمات سریع</div>
+    <label class="muted">متن منشی</label>
+    <div class="row-input"><textarea id="secretary_text" rows="3">{{ secretary_text }}</textarea></div>
+    <label class="muted" style="display:block;margin-top:10px">متن دشمن</label>
+    <div class="row-input"><textarea id="enemy_text" rows="2">{{ enemy_text }}</textarea></div>
+    <div class="row-input" style="margin-top:12px"><button onclick="saveSettings()">💾 ذخیره تنظیمات</button></div>
+  </div>
+
+  <div class="card panel-sec" id="sec-logs">
+    <div class="section-title">📜 لاگ زنده <button class="btn-mini" onclick="loadLogs()" style="margin-right:8px">بروزرسانی</button></div>
+    <div class="log-box" id="logbox"><div class="muted">در حال بارگذاری...</div></div>
+  </div>
+
+  <p class="footer">MeowAce Web Panel · {{ version }}</p>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.panel-sec').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('sec-'+t.dataset.tab).classList.add('active');
+    if(t.dataset.tab==='logs') loadLogs();
+  };
+});
+function toast(m){const el=document.getElementById('toast');el.textContent=m;el.style.display='block';setTimeout(()=>el.style.display='none',2200)}
+async function api(url,body){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});
+  return r.json();
+}
+document.querySelectorAll('.toggle-item').forEach(el=>{
+  el.onclick=async()=>{
+    const flag=el.dataset.flag;
+    const res=await api('/api/toggle',{flag});
+    if(res.ok){el.classList.toggle('on',!!res.value);toast((res.value?'🟢 ':'🔴 ')+flag)}
+    else toast('خطا');
+  };
+});
+function renderList(kind,items){
+  const box=document.getElementById('list-'+kind);
+  if(!box)return;
+  box.innerHTML=items.map(v=>{
+    const show=typeof v==='string'?v:v;
+    const val=typeof v==='string'?`'${v.replace(/'/g,"\\'")}'`:v;
+    return `<span class="tag mono">${show} <button onclick="rm('${kind}',${val})">×</button></span>`;
+  }).join('');
+}
+async function add(kind){
+  const inp=document.getElementById('in-'+kind);
+  const value=inp.value.trim();
+  if(!value)return;
+  const res=await api('/api/list',{kind,action:'add',value});
+  if(res.ok){renderList(kind,res.items);inp.value='';toast('✅ اضافه شد')}
+  else toast('خطا: '+(res.error||''));
+}
+async function rm(kind,value){
+  const res=await api('/api/list',{kind,action:'remove',value});
+  if(res.ok){renderList(kind,res.items);toast('حذف شد')}
+}
+async function saveSettings(){
+  const res=await api('/api/settings',{
+    secretary_text:document.getElementById('secretary_text').value,
+    enemy_text:document.getElementById('enemy_text').value,
+  });
+  toast(res.ok?'💾 ذخیره شد':'خطا');
+}
+async function loadLogs(){
+  const box=document.getElementById('logbox');
+  try{
+    const r=await fetch('/api/logs?limit=50');
+    const j=await r.json();
+    if(!j.ok){box.innerHTML='خطا';return}
+    if(!j.events.length){box.innerHTML='<div class="muted">هنوز رویدادی نیست</div>';return}
+    box.innerHTML=j.events.map(e=>{
+      const d=new Date((e.ts||0)*1000);
+      const t=d.toLocaleTimeString('fa-IR');
+      return `<div class="log-line"><span class="t">${t}</span><span class="chip" style="padding:2px 8px">${e.kind||''}</span><span>${e.msg||''}</span></div>`;
+    }).join('');
+  }catch(e){box.innerHTML='خطا در دریافت'}
+}
+setInterval(()=>{if(document.getElementById('sec-logs').classList.contains('active'))loadLogs()},8000);
+</script>
+</body>
+</html>
