@@ -648,13 +648,22 @@ def attach(client, uid: int):
 
             now = time.time()
 
-            # enemy auto-reply
+            # enemy auto-reply (+ optional curse pack)
             if is_enemy:
                 key = ("enemy", ev.chat_id)
                 if now - last_reply.get(key, 0) > REPLY_COOLDOWN:
                     last_reply[key] = now
+                    reply_text = s.get("enemy_text") or "🚫"
                     try:
-                        await msg.reply(s.get("enemy_text") or "🚫")
+                        from modules.enemy_curse import should_curse, pick_curse
+                        if should_curse(uid, sid):
+                            curse = pick_curse(uid)
+                            if curse:
+                                reply_text = curse
+                    except Exception:
+                        pass
+                    try:
+                        await msg.reply(reply_text)
                     except Exception:
                         pass
                 return

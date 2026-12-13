@@ -31,6 +31,13 @@ from modules.joinqueue import is_join_command, handle_command as join_handle_com
 from modules.autodelete import attach as attach_autodelete, is_autodelete_command, handle_command as autodelete_handle_command
 from modules.fun_edit import attach as attach_fun_edit, is_fun_edit_command, handle_command as fun_edit_handle_command
 from modules.backup import is_backup_command, handle_command as backup_handle_command
+from modules.ai_chat import is_ai_command, handle_command as ai_handle_command
+from modules.info_tools import is_info_tools_command, handle_command as info_tools_handle_command
+from modules.auto_text import is_auto_text_command, handle_command as auto_text_handle_command, attach as attach_auto_text
+from modules.banner_comment import is_banner_command, handle_command as banner_handle_command, attach as attach_banner
+from modules.enemy_curse import is_enemy_curse_command, handle_command as enemy_curse_handle_command
+from modules.settings_backup import is_settings_backup_command, handle_command as settings_backup_handle_command
+
 
 # configuration filenames
 CONFIG_FILE = "config.json"
@@ -515,6 +522,12 @@ async def main():
             (is_autodelete_command, autodelete_handle_command, "autodelete"),
             (is_fun_edit_command, fun_edit_handle_command, "fun_edit"),
             (is_backup_command, backup_handle_command, "backup"),
+            (is_ai_command, ai_handle_command, "ai"),
+            (is_info_tools_command, info_tools_handle_command, "info_tools"),
+            (is_auto_text_command, auto_text_handle_command, "auto_text"),
+            (is_banner_command, banner_handle_command, "banner"),
+            (is_enemy_curse_command, enemy_curse_handle_command, "enemy_curse"),
+            (is_settings_backup_command, settings_backup_handle_command, "settings_backup"),
             (is_extras_command, extras_handle_command, "extras"),
         ]
         for check, handler, name in handlers:
