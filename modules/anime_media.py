@@ -164,21 +164,34 @@ def remember_telegram_media(key: str, message) -> None:
 
 
 def note_upload_flood(seconds: int = 300) -> None:
-    """بعد از FloodWait روی UploadMedia، تا چند دقیقه فایل خام نفرست."""
+    """بعد از FloodWait روی UploadMedia/SendMedia، تا پایان انتظار فایل خام نفرست."""
     global _UPLOAD_COOLDOWN_UNTIL
     import time as _time
     try:
-        seconds = max(30, int(seconds))
+        seconds = max(60, int(seconds) + 15)  # حاشیه امن کمی بیشتر از خود FloodWait
     except Exception:
         seconds = 300
-    _UPLOAD_COOLDOWN_UNTIL = max(_UPLOAD_COOLDOWN_UNTIL, _time.time() + seconds)
-    print(f"[ANIME-MEDIA] upload cooldown {seconds}s (avoid FloodWait spam)")
+    until = _time.time() + seconds
+    if until > _UPLOAD_COOLDOWN_UNTIL + 5:
+        _UPLOAD_COOLDOWN_UNTIL = until
+        print(f"[ANIME-MEDIA] upload cooldown {seconds}s (avoid FloodWait spam)")
+
+
+def is_upload_cooling_down() -> bool:
+    import time as _time
+    return _time.time() < _UPLOAD_COOLDOWN_UNTIL
+
+
+def upload_cooldown_remaining() -> int:
+    import time as _time
+    return max(0, int(_UPLOAD_COOLDOWN_UNTIL - _time.time()))
 
 
 async def media_for_send(key):
     """ارجاع تلگرام (file_id دائمی) اگر در دسترس باشد؛ وگرنه مسیر فایل محلی؛ اگر GIF خاموش است None.
 
-    در زمان cooldown فقط file_id ذخیره‌شده برمی‌گردد تا UploadMedia تکراری نشود.
+    در زمان cooldown فقط file_id ذخیره‌شده برمی‌گردد تا UploadMedia/SendMedia تکراری نشود.
+    مسیر فایل محلی هرگز در cooldown برنمی‌گردد (چون باعث آپلود دوباره و FloodWait می‌شود).
     """
     if not gifs_enabled():
         return None
@@ -187,8 +200,7 @@ async def media_for_send(key):
     ref = _TG_MEDIA.get(key)
     if ref is not None:
         return ref
-    import time as _time
-    if _time.time() < _UPLOAD_COOLDOWN_UNTIL:
+    if is_upload_cooling_down():
         return None
     # دانلود / کش محلی (اولین آپلود)
     path = await get_media(key)

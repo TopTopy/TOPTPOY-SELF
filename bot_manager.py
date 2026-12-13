@@ -47,7 +47,26 @@ from modules.anime_media import (
     media_for_send,
     remember_telegram_media,
     reset_failures as reset_gif_failures,
+    note_upload_flood,
 )
+
+
+def _note_media_flood(exc) -> None:
+    """هر FloodWait مربوط به مدیا را به cooldown سراسری وصل کن تا آپلود تکراری نشود."""
+    try:
+        from telethon.errors import FloodWaitError
+        secs = None
+        if isinstance(exc, FloodWaitError):
+            secs = getattr(exc, "seconds", None)
+        msg = str(exc)
+        if secs is None and ("FloodWait" in type(exc).__name__ or "wait of" in msg or "A wait of" in msg):
+            import re
+            m = re.search(r"(\d+)\s*seconds?", msg)
+            secs = int(m.group(1)) if m else 300
+        if secs is not None:
+            note_upload_flood(secs)
+    except Exception:
+        pass
 
 # وضعیت‌های مشترک ربات مدیریت
 user_login_states = {}
@@ -837,6 +856,7 @@ async def start_bot_manager(main_config: dict):
                 remember_telegram_media("welcome", sent)
                 return
             except Exception as exc:
+                _note_media_flood(exc)
                 print(f"[ANIME-MEDIA] /panel media fallback: {type(exc).__name__}")
         await send_fresh_user_message(bot, owner, text, buttons=kb, link_preview=False)
 
@@ -931,6 +951,7 @@ async def start_bot_manager(main_config: dict):
                 remember_telegram_media("welcome", sent)
                 return
             except Exception as exc:
+                _note_media_flood(exc)
                 print(f"[ANIME-MEDIA] /start media fallback: {type(exc).__name__}: {exc}")
         await send_fresh_user_message(bot, user_id, welcome_text, buttons=buttons)
 
@@ -963,8 +984,8 @@ async def start_bot_manager(main_config: dict):
                     if sent is not None:
                         remember_telegram_media("welcome", sent)
                     return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    _note_media_flood(exc)
             await replace_callback_message(ev, bot, "📌 **منوی اصلی**", buttons=buttons)
             return
 
@@ -1061,7 +1082,8 @@ async def start_bot_manager(main_config: dict):
                     edited = await replace_callback_message(ev, bot, text, buttons=kb, link_preview=False, file=media)
                     if edited is not None:
                         remember_telegram_media("welcome", edited)
-                except Exception:
+                except Exception as exc:
+                    _note_media_flood(exc)
                     await replace_callback_message(ev, bot, text, buttons=kb, link_preview=False)
             else:
                 await replace_callback_message(ev, bot, text, buttons=kb, link_preview=False)

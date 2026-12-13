@@ -1355,8 +1355,21 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
 
 
 async def make_result(ev, text, kb, media=None):
-    """ساخت نتیجه‌ی Inline با GIF کش‌شده؛ در نبود رسانه، نتیجه متنی می‌ماند."""
-    if media is not None:
+    """ساخت نتیجه‌ی Inline با GIF کش‌شده؛ در نبود رسانه یا FloodWait، فقط متن."""
+    # اگر در cooldown هستیم و media مسیر فایل است (نه file_id)، آپلود نکن
+    try:
+        from modules.anime_media import is_upload_cooling_down, note_upload_flood
+        cooling = is_upload_cooling_down()
+    except Exception:
+        cooling = False
+        note_upload_flood = None
+
+    use_media = media is not None
+    if use_media and cooling and isinstance(media, (str, bytes)):
+        # مسیر لوکال در زمان FloodWait فقط اسپم UploadMedia می‌سازد
+        use_media = False
+
+    if use_media:
         try:
             return await ev.builder.document(
                 media,
@@ -1369,20 +1382,23 @@ async def make_result(ev, text, kb, media=None):
                 include_media=True,
             )
         except Exception as exc:
-            print(f"[!] [LTMPANEL] GIF inline result fallback: {type(exc).__name__}: {exc}")
-            try:
-                from telethon.errors import FloodWaitError
-                from modules.anime_media import note_upload_flood
-                if isinstance(exc, FloodWaitError):
-                    note_upload_flood(getattr(exc, "seconds", 300) or 300)
-                else:
-                    # بعضی خطاها فقط اسم FloodWait دارند
-                    if "FloodWait" in type(exc).__name__ or "wait of" in str(exc):
+            # فقط یک‌بار لاگ؛ بعد cooldown تا پایان انتظار
+            msg = str(exc)
+            is_flood = "FloodWait" in type(exc).__name__ or "wait of" in msg or "A wait of" in msg
+            if is_flood:
+                try:
+                    from telethon.errors import FloodWaitError
+                    secs = getattr(exc, "seconds", None)
+                    if secs is None:
                         import re
-                        m = re.search(r"(\d+)\s*seconds?", str(exc))
-                        note_upload_flood(int(m.group(1)) if m else 300)
-            except Exception:
-                pass
+                        m = re.search(r"(\d+)\s*seconds?", msg)
+                        secs = int(m.group(1)) if m else 300
+                    if note_upload_flood:
+                        note_upload_flood(secs)
+                except Exception:
+                    pass
+            else:
+                print(f"[!] [LTMPANEL] GIF inline result fallback: {type(exc).__name__}: {exc}")
     return ev.builder.article(title="NEXUS", description="هاب کنترل سلف", text=text, buttons=kb, link_preview=False)
 
 

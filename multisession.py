@@ -296,7 +296,13 @@ def load_bot_data() -> dict:
         from cluster_db import get_db, using_postgres
         if using_postgres():
             rec = get_db().get("bot_data", "main", None)
-            if isinstance(rec, dict):
+            # گاهی jsonb به‌صورت str برمی‌گردد
+            if isinstance(rec, str):
+                try:
+                    rec = json.loads(rec)
+                except Exception:
+                    rec = None
+            if isinstance(rec, dict) and rec:
                 return _normalize_bot_data(rec, "postgres:bot_data")
             # مهاجرت یک‌باره از فایل محلی اگر وجود داشته باشد
             if BOT_DATA_FILE.exists():
@@ -305,7 +311,10 @@ def load_bot_data() -> dict:
                         stored_data = json.load(file_stream)
                     stored_data = _normalize_bot_data(stored_data, str(BOT_DATA_FILE))
                     get_db().put("bot_data", "main", stored_data)
-                    print("[+] bot_data از فایل به PostgreSQL منتقل شد.")
+                    # فقط یک‌بار در عمر پروسس لاگ کن
+                    if not getattr(load_bot_data, "_migrated_logged", False):
+                        print("[+] bot_data از فایل به PostgreSQL منتقل شد.")
+                        load_bot_data._migrated_logged = True
                     return stored_data
                 except Exception as mig_err:
                     print(f"[!] مهاجرت bot_data به PG ناموفق: {mig_err}")
