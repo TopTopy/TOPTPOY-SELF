@@ -755,7 +755,13 @@ async def _start_management_bot(api_id, api_hash, bot_token, proxy_kwargs):
     except Exception as exc:
         print(f"[!] load management bot session: {type(exc).__name__}: {exc}")
 
-    session = StringSession(saved) if saved else StringSession()
+    session = StringSession()
+    if saved:
+        try:
+            session = StringSession(saved)
+        except ValueError:
+            print("[!] Invalid management bot session string in storage; starting fresh")
+            session = StringSession()
     bot = TelegramClient(session, int(api_id), api_hash, **proxy_kwargs)
     await bot.connect()
     if await bot.is_user_authorized():
