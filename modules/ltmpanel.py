@@ -302,8 +302,9 @@ SELF_ITEMS_PER_PAGE = 8
 # صفحه ۱ چیدمان اختصاصی؛ بقیه قابلیت‌ها از صفحه ۲ به بعد
 SELF_PAGE1_EXTRA = []  # رزرو
 SELF_MENU_ORDER = [
-    # صفحه ۲+: خودکار، بازی، امنیت، ابزار، ظاهر
-    "action_mode", "react_chat", "react_channels", "read_all", "autodelete",
+    # صفحه ۲: آنلاین ماندن و فیک اکشن اول؛ بعد بقیه
+    "stay_online", "fake_action",
+    "react_chat", "react_channels", "read_all", "autodelete",
     "joinqueue", "tabchi",
     "meow", "fish", "fridge", "catch", "autobat", "feed_cat",
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
@@ -393,8 +394,13 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
             continue
         src_page = f.get("page", "p1")
         label = re.sub(r'^[^\w؀-ۿ]+', '', f.get("label", fid)).strip() or fid
-        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), "g"))
-        if len(row) == 2 or fid == "action_mode":
+        # سبز فقط وقتی toggle روشن است؛ وگرنه آبی (نه همه سبز)
+        on = f.get("kind") == "toggle" and _is_on(uid, ctx, fid)
+        color = "g" if on else "b"
+        if on:
+            label = "● " + label
+        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), color))
+        if len(row) == 2:
             kb.append(row)
             row = []
     if row:
@@ -407,7 +413,7 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         _btn(f"{page}/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
         _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
     ])
-    kb.append([_btn("منوی اصلی", up._cb(owner, "mn", "", "", ctx), "r")])
+    kb.append([_btn("بازگشت", up._cb(owner, "mn", "", "", ctx), "r")])
     text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه {page} از {total}"
     return text, kb
 
@@ -467,6 +473,18 @@ def build_feature_page(owner, uid, ctx, feat_id, page):
     kb = []
     extra = ""
 
+    # چیدمان اختصاصی «حالت اکشن»: ردیف۱ آنلاین+فیک | ردیف۲ راهنما | ردیف۳ بازگشت
+    if feat_id == "action_mode":
+        so_on = _is_on(uid, ctx, "stay_online")
+        kb.append([
+            _btn(("● " if so_on else "") + "آنلاین ماندن",
+                 up._cb(owner, "desc", "stay_online", "p2", ctx), "g" if so_on else "b"),
+            _btn("فیک اکشن", up._cb(owner, "desc", "fake_action", "p2", ctx), "b"),
+        ])
+        kb.append([_btn("📖 راهنما", up._cb(owner, "hp", "action_mode", "", ctx), "b")])
+        kb.append([_btn("🔙 بازگشت", up._cb(owner, "sp", "2", "", ctx), "r")])
+        return BANNER_TEXT + f["desc"] + extra, kb
+
     if f["kind"] == "toggle":
         on = _is_on(uid, ctx, feat_id)
         # متن و رنگ دکمه وضعیت فعلی را نشان می‌دهد: سبز = روشن، قرمز = خاموش
@@ -486,8 +504,9 @@ def build_feature_page(owner, uid, ctx, feat_id, page):
     for label, cmd, a, b in f.get("nav", []):
         kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
 
-    if feat_id in ("stay_online", "fake_action"):
-        back = up._cb(owner, "desc", "action_mode", "p2", ctx)
+    # بازگشت به صفحه ۲ مدیریت سلف (جایی که آنلاین/فیک هستند)
+    if feat_id in ("stay_online", "fake_action", "action_mode"):
+        back = up._cb(owner, "sp", "2", "", ctx)
     else:
         back = up._cb(owner, "sm", "", "", ctx)
     kb.append([_btn("🔙 بازگشت", back, "r")])

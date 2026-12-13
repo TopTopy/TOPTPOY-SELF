@@ -225,9 +225,9 @@ def register_user_panel(bot, get_client, can_access):
                     msg = f"📡 پینگ: {int((time.perf_counter() - t) * 1000)} ms"
                 elif feat_id == "info":
                     msg = f"👤 نام: {getattr(client, 'first_name', '')}\n🆔 آیدی: `{uid}`"
-                elif feat_id == "online":
+                elif feat_id in ("online", "stay_online"):
                     val = await extras.toggle_flag(client, uid, "stay_online")
-                    msg = f"حالت آنلاین: {'روشن' if val else 'خاموش'}"
+                    msg = f"آنلاین ماندن: {'روشن' if val else 'خاموش'}"
                 elif feat_id == "antidelete":
                     val = await extras.toggle_flag(client, uid, "anti_delete")
                     msg = f"ضد حذف: {'روشن' if val else 'خاموش'}"
