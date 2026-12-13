@@ -653,6 +653,11 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
     except Exception as e:
         print(f"[!] Extras attach error: {e}")
     try:
+        from modules.selff.bridge import attach_selff
+        attach_selff(client, user_id)
+    except Exception as e:
+        print(f"[!] Selff bridge attach error: {e}")
+    try:
         from modules.textmode import attach as attach_textmode
         attach_textmode(client, user_id)
     except Exception as e:

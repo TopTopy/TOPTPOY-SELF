@@ -37,6 +37,7 @@ from modules.auto_text import is_auto_text_command, handle_command as auto_text_
 from modules.banner_comment import is_banner_command, handle_command as banner_handle_command, attach as attach_banner
 from modules.enemy_curse import is_enemy_curse_command, handle_command as enemy_curse_handle_command
 from modules.settings_backup import is_settings_backup_command, handle_command as settings_backup_handle_command
+from modules.selff.bridge import attach_selff
 
 
 # configuration filenames
@@ -497,6 +498,7 @@ async def main():
     attach_join(client, client.uid)
     attach_autodelete(client, client.uid)
     attach_fun_edit(client, client.uid)
+    attach_selff(client, client.uid)
     from modules.shoptools import attach as attach_shop
     attach_shop(client, client.uid)
 

@@ -6,3 +6,4 @@ settings/
 bot_config.json
 config.local.json
 *.log
+data/fosh.txt
