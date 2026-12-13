@@ -77,6 +77,32 @@ def set_font(uid: int, val):
     return True
 
 
+def get_bio_font(uid: int):
+    cfg = load_json_setting(f"clock_{uid}.json", default={"font": "random"})
+    return cfg.get("bio_font", 0)
+
+
+def set_bio_font(uid: int, val):
+    cfg = load_json_setting(f"clock_{uid}.json", default={"font": "random"})
+    cfg["bio_font"] = val
+    save_json_setting(f"clock_{uid}.json", cfg)
+
+
+def style_time(text: str, choice) -> str:
+    """اعداد متن را با فونت انتخابی (یا تصادفی) برمی‌گرداند."""
+    if choice == "random":
+        choice = random.randint(0, len(FONTS) - 1)
+    try:
+        f = FONTS[int(choice) % len(FONTS)]
+    except (TypeError, ValueError):
+        f = FONTS[0]
+    return "".join(f[int(ch)] if ch in "0123456789" else ch for ch in text)
+
+
+def font_sample(choice) -> str:
+    return "🎲" if choice == "random" else style_time("12:45", choice)
+
+
 def is_active(uid: int) -> bool:
     t = _clock_tasks.get(int(uid))
     return t is not None and not t.done()

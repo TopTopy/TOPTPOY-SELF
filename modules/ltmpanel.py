@@ -12,7 +12,8 @@ up = sys.modules["modules.userpanel"]
 from modules import extras
 from modules import edit_guard
 from modules.show import get_show_mode, set_show_mode
-from modules.clock import is_active as clock_is_active, FONT_NAMES, get_font, set_font
+from modules.clock import (is_active as clock_is_active, FONT_NAMES, get_font, set_font,
+                           get_bio_font, set_bio_font, font_sample)
 
 HAS_STYLE = hasattr(types, "KeyboardButtonStyle")
 _COLORS = {"g": "bg_success", "b": "bg_primary", "r": "bg_danger"}
@@ -57,12 +58,10 @@ FEATURES = {
              "desc": "🧮 **ماشین حساب**\n\nبا اجرا، ربات از تو عبارت ریاضی می‌خواهد و جواب را در پیوی ربات می‌فرستد.\nپشتیبانی: `+ - * / // % **` و پرانتز."},
     "clock": {"page": "p1", "label": "ساعت نام", "kind": "toggle",
               "short": "ساعت زنده کنار اسم پروفایل",
-              "desc": "⏰ **ساعت در نام**\n\nساعت زنده را کنار نام پروفایلت نمایش می‌دهد.",
-              "nav": [("فونت ساعت", "cf", "", "")]},
+              "desc": "**ساعت نام**\n\nساعت زنده را کنار نام پروفایلت نمایش می‌دهد."},
     "bio_clock": {"page": "p1", "label": "ساعت بیو", "kind": "toggle",
                   "short": "ساعت زنده داخل بیو",
-                  "desc": "**ساعت بیو**\n\nساعت زنده را داخل بیوی پروفایلت می‌نویسد.\nاز دکمه فونت برای تغییر فونت استفاده کن.",
-                  "nav": [("فونت ساعت", "cf", "", "")]},
+                  "desc": "**ساعت بیو**\n\nساعت زنده را داخل بیوی پروفایلت می‌نویسد."},
     "show": {"page": "p1", "label": "حالت مخفی", "kind": "toggle",
              "short": "پاسخ دستورها را پنهان و پیام دستور را پاک می‌کند",
              "desc": "👁 **حالت مخفی**\n\nوقتی روشن است، ربات به دستورهای تو جواب نمی‌دهد و پیام دستور را سریع پاک می‌کند تا ادمین‌ها متوجه نشوند."},
@@ -125,9 +124,9 @@ FEATURES = {
     "weather": {"page": "p5", "label": "آب‌وهوا", "kind": "run",
                 "short": "وضعیت آب‌وهوای شهر",
                 "desc": "🌤 **آب‌وهوا**\n\nبا اجرا، نام شهر را با دستور بفرست.\nمثال: `.هوا تهران`"},
-    "stats": {"page": "p5", "label": "آمار سلف", "kind": "run",
+    "stats": {"page": "p5", "label": "لیست ها", "kind": "run",
               "short": "خلاصه وضعیت قابلیت‌های روشن",
-              "desc": "📊 **آمار سلف**\n\nلیست قابلیت‌های فعال و خلاصه وضعیت حساب را نشان می‌دهد."},
+              "desc": "📋 **لیست ها**\n\nلیست قابلیت‌های فعال و خلاصه وضعیت حساب را نشان می‌دهد."},
     "story": {"page": "p5", "label": "دانلود استوری", "kind": "run",
               "short": "دانلود استوری از لینک",
               "desc": "📲 **دانلود استوری**\n\nلینک استوری را با دستور `.استوری` بفرست یا روی پیام حاوی لینک ریپلای کن."},
@@ -336,11 +335,11 @@ def build_self_settings_menu(owner, uid, ctx=0):
     """زیرمنوی تنظیمات سلف: بازنشانی و پینگ."""
     kb = [
         [_btn("پینگ", up._cb(owner, "desc", "ping", "p1", ctx), "b"),
-         _btn("آمار", up._cb(owner, "desc", "stats", "p5", ctx), "b")],
+         _btn("لیست ها", up._cb(owner, "desc", "stats", "p5", ctx), "b")],
         [_btn("بازنشانی کامل", up._cb(owner, "desc", "reset", "p1", ctx), "r")],
         [_btn("بازگشت", up._cb(owner, "sm", "", "", ctx), "b")],
     ]
-    text = _frame("سیستم", "پینگ، آمار زنده، یا بازنشانی همه تنظیمات.")
+    text = _frame("سیستم", "پینگ، لیست ها، یا بازنشانی همه تنظیمات.")
     return text, kb
 
 
@@ -360,10 +359,10 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         kb = [
             [_btn("ساعت نام", up._cb(owner, "desc", "clock", "p1", ctx), "b"),
              _btn("ساعت بیو", up._cb(owner, "desc", "bio_clock", "p1", ctx), "b")],
-            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "g")],
+            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "b")],
             [_btn("پاسخ خودکار", up._cb(owner, "desc", "autoreply", "p2", ctx), "b"),
              _btn("حالت مخفی", up._cb(owner, "desc", "show", "p1", ctx), "b")],
-            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
+            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "g")],
             [_btn("منشی", up._cb(owner, "desc", "secretary", "p2", ctx), "b"),
              _btn("اطلاعات", up._cb(owner, "desc", "info", "p1", ctx), "b")],
         ]
@@ -462,22 +461,86 @@ def build_feature_page(owner, uid, ctx, feat_id, page):
     kb = []
     extra = ""
 
-    if f["kind"] == "run":
-        kb.append([_btn("اجرا", up._cb(owner, "tog", feat_id, back_page, ctx), "g")])
-    elif f["kind"] == "toggle":
+    if f["kind"] == "toggle":
         on = _is_on(uid, ctx, feat_id)
-        kb.append([_btn("خاموش" if on else "روشن",
-                        up._cb(owner, "tog", feat_id, back_page, ctx), "r" if on else "g")])
-        extra = "\n\nوضعیت  " + ("● روشن" if on else "○ خاموش")
+        # متن و رنگ دکمه وضعیت فعلی را نشان می‌دهد: سبز = روشن، قرمز = خاموش
+        row = [_btn("روشن" if on else "خاموش",
+                    up._cb(owner, "tog", feat_id, back_page, ctx), "g" if on else "r")]
+        if feat_id in _CLOCK_HELP:
+            target = "bio" if feat_id == "bio_clock" else ""
+            cur = get_bio_font(uid) if target else get_font(uid)
+            row.append(_btn(f"فونت {font_sample(cur)}", up._cb(owner, "cf", target, "", ctx), "b"))
+        kb.append(row)
         if f.get("chat") and not ctx:
-            extra += "\nاین قابلیت برای هر چت جداست. پنل را از داخل همان چت باز کن."
+            extra += "\n\nاین قابلیت برای هر چت جداست. پنل را از داخل همان چت باز کن."
+
+    if feat_id in _CLOCK_HELP or feat_id in _HELP:
+        kb.append([_btn("📖 راهنما", up._cb(owner, "hp", feat_id, "", ctx), "b")])
 
     for label, cmd, a, b in f.get("nav", []):
         kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
 
     kb.append([_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")])
-    body = f["desc"] + extra
-    return _frame(f["label"], body), kb
+    return BANNER_TEXT + f["desc"] + extra, kb
+
+
+_CLOCK_HELP = {
+    "clock": (
+        "📖 **راهنمای ساعت نام**\n\n"
+        "ساعت را به‌جای نام خانوادگی پروفایلت می‌گذارد و هر دقیقه به‌روز می‌کند. "
+        "با خاموش کردن، نام خانوادگی خالی می‌شود.\n\n"
+        "دستورها را در هر چتی بفرست:\n"
+        "روشن: `.ساعت روشن`\n"
+        "خاموش: `.ساعت خاموش`\n"
+        "انتخاب فونت (۰ تا ۱۴): `.ساعت فونت 6`\n"
+        "فونت تصادفی: `.ساعت تصادفی`"
+    ),
+    "bio_clock": (
+        "📖 **راهنمای ساعت بیو**\n\n"
+        "ساعت را به انتهای بیوی پروفایلت اضافه می‌کند و متن قبلی بیو را نگه می‌دارد. "
+        "با خاموش کردن، بیو به حالت قبل برمی‌گردد. تغییر فونت از به‌روزرسانی بعدی اعمال می‌شود.\n\n"
+        "دستورها را در هر چتی بفرست:\n"
+        "روشن: `.بایوساعت روشن`\n"
+        "خاموش: `.بایوساعت خاموش`\n\n"
+        "فونت را از دکمه «فونت» انتخاب کن."
+    ),
+}
+
+
+_HELP = {
+    "autoreply": 'به کلمه\u200cی کلیدی در پیوی، جوابی که تعریف کرده\u200cای داده می\u200cشود.\n\nروشن: `.پاسخ روشن`\nخاموش: `.پاسخ خاموش`\nافزودن: `.پاسخ افزودن سلام | علیک سلام`\nحذف: `.پاسخ حذف سلام`\nلیست: `.پاسخ لیست`',
+    "secretary": 'به پیوی\u200cها با متن منشی جواب می\u200cدهد (برای هر نفر هر ۶ ساعت یک\u200cبار).\n\nروشن: `.منشی روشن`\nخاموش: `.منشی خاموش`\nمتن: `.منشی متن الان نیستم`\nساعت کاری: `.منشی ساعت 9-17`\nحذف ساعت کاری: `.منشی ساعت حذف`',
+    "show": 'وقتی روشن است، جواب دستورها نمایش داده نمی\u200cشود.\n\nروشن: `.حالت مخفی`\nخاموش: `.نمایش`',
+    "stay_online": 'هر چند دقیقه سیگنال می\u200cفرستد تا آنلاین دیده شوی.\n\nروشن: `.آنلاین روشن`\nخاموش: `.آنلاین خاموش`\n⚠️ نیاز به `ENABLE_BG_LOOPS=1` دارد.',
+    "react_chat": 'روی پیام\u200cهای پیوی واکنش خودکار می\u200cگذارد.\n\nروشن: `.واکنش روشن`\nخاموش: `.واکنش خاموش`\nتغییر ایموجی: `.واکنش ایموجی 🔥`',
+    "react_channels": 'پست\u200cهای جدید کانال\u200cهای انتخابی واکنش می\u200cگیرند.\n\nکانال\u200cها را از دکمه\u200cی «انتخاب کانال\u200cها» روشن یا خاموش کن.\nایموجی: `.واکنش ایموجی 🔥`',
+    "read_all": 'همه\u200cی چت\u200cها را خوانده\u200cشده علامت می\u200cزند.\n\nفقط دکمه\u200cی «خواندن همه\u200cی چت\u200cها» را بزن؛ دستور جداگانه ندارد.',
+    "fake_action": 'چند ثانیه وضعیت ساختگی در چت نشان می\u200cدهد.\n\nموقت: `.اکشن تایپ 10`\nدائمی همین چت: `.اکشنچت تایپ`\nتوقف دائمی: `.اکشنچت خاموش`\nانواع: تایپ، ویس، ویدیو، عکس، بازی',
+    "autodelete": 'پیام\u200cهای خودت را خودکار پاک می\u200cکند.\n\nروشن: `.حذف\u200cخودکار روشن`\nخاموش: `.حذف\u200cخودکار خاموش`\nزمان: `.حذف\u200cخودکار زمان 30s`\nنگه\u200cداشتن آخرین پیام\u200cها: `.حذف\u200cخودکار تعداد 20`\nوضعیت: `.حذف\u200cخودکار وضعیت`',
+    "tabchi": 'بنر را به گروه\u200cهای انتخابی می\u200cفرستد.\n\nداخل گروه: `.تبچی افزودن` و `.تبچی حذف`\nلیست: `.تبچی لیست`\nفاصله: `.تبچی تاخیر 10`\nشروع: `.تبچی ارسال متن بنر`\nتوقف: `.تبچی توقف`\nوضعیت: `.تبچی وضعیت`',
+    "meow": 'کلمات میویی را در همان چت می\u200cفرستد.\n\nروشن: `.میو روشن`\nخاموش: `.میو خاموش`\nزمان\u200cدار: `/automeow schedule 30`',
+    "fish": 'در همان چت خودکار ماهی\u200cگیری می\u200cکند.\n\nفروش: `.ماهی فروش`\nغذا به پیشی: `.ماهی پیشی`\nانتقال به یخچال: `.ماهی یخچال`\nخاموش: `.ماهی خاموش`',
+    "fridge": 'ماهی خام را می\u200cپزد و می\u200cفروشد یا به پیشی می\u200cدهد.\n\nفروش: `.یخچال فروش`\nغذا به پیشی: `.یخچال پیشی`\nخاموش: `.یخچال خاموش`',
+    "catch": 'گربه\u200cی خیابونی را در همان چت نجات می\u200cدهد.\n\nروشن: `.نجات روشن`\nخاموش: `.نجات خاموش`\nتاخیر (۰ تا ۱۰ ثانیه): `/autocatch delay 2`\nتعداد کلیک (۱ تا ۳): `/autocatch times 2`',
+    "autobat": 'پیام خفاش را تشخیص می\u200cدهد و ایموجی درست را می\u200cفرستد.\n\nروشن: `/autobat on`\nخاموش: `/autobat off`\nتاخیر: `/autobat delay 2`\nلیست کدها: `/autobat list`',
+    "feed_cat": 'ماهی\u200cگیری با غذادادن به پیشی.\n\nروشن: `.ماهی پیشی`\nخاموش: `.ماهی خاموش`',
+    "anti_delete": 'پیام حذف\u200cشده\u200cی پیوی را در Saved Messages نگه می\u200cدارد.\n\nروشن: `.ضدحذف روشن`\nخاموش: `.ضدحذف خاموش`',
+    "anti_edit": 'متن قبلی پیام\u200cهای ویرایش\u200cشده را ذخیره می\u200cکند.\n\nروشن: `.ضدویرایش روشن`\nخاموش: `.ضدویرایش خاموش`',
+    "pm_lock": 'پیام افراد غیرمخاطب را برای خودت حذف می\u200cکند. دوست\u200cها معاف\u200cاند.\n\nروشن: `.قفلپیوی روشن`\nخاموش: `.قفلپیوی خاموش`\nافزودن دوست (با ریپلای): `.دوست افزودن`',
+    "word_filter": 'پیام\u200cهای پیوی دارای کلمات سیاه را حذف می\u200cکند.\n\nروشن: `.فیلتر روشن`\nخاموش: `.فیلتر خاموش`\nافزودن: `.فیلتر افزودن کلمه`\nحذف: `.فیلتر حذف کلمه`\nلیست: `.فیلتر لیست`',
+    "force_join": 'کسی که عضو کانال\u200cهایت نیست پیام جوین می\u200cگیرد.\n\nروشن: `.عضویت روشن`\nخاموش: `.عضویت خاموش`\nافزودن: `.عضویت افزودن @channel`\nحذف: `.عضویت حذف @channel`\nلیست: `.عضویت لیست`\nمتن: `.عضویت متن اول عضو شو: {channels}`',
+    "anti_login": 'کد ورود را به Saved می\u200cفرستد و نشست\u200cهای دیگر را قطع می\u200cکند.\n\nروشن: `.آنتیلاگین روشن`\nخاموش: `.آنتیلاگین خاموش`\n⚠️ فقط در صورت نیاز روشن کن.',
+    "first_comment": 'زیر پست\u200cهای جدید کانال انتخابی کامنت می\u200cگذارد.\n\nروشن: `.کامنتاول روشن`\nخاموش: `.کامنتاول خاموش`\nداخل کانال: `.کامنتاول افزودن`\nمتن: `.کامنتاول متن 🔥`\nلیست: `.کامنتاول لیست`',
+    "textmode": 'پیام\u200cهای خروجی را با استایل انتخابی می\u200cفرستد.\n\nروشن: `.حالت بولد`\nخاموش: `.حالت خاموش`\nانواع: بولد، ایتالیک، زیرخط، خط\u200cخورده، اسپویلر، مونو، کد',
+    "welcome": 'به عضو جدید گروه خوش\u200cآمد می\u200cگوید.\n\nداخل گروه: `.خوشامد روشن` و `.خوشامد خاموش`\nمتن: `.خوشامد متن سلام {name}`',
+    "reset": 'همه\u200cی تنظیمات و قابلیت\u200cهای روشن را به حالت اول برمی\u200cگرداند. ورود و اشتراک باقی می\u200cماند.\n\nفقط از دکمه انجام می\u200cشود و قبلش تأیید می\u200cگیرد.',
+}
+
+
+def _help_text(fid) -> str:
+    if fid in _CLOCK_HELP:
+        return _CLOCK_HELP[fid]
+    return f"📖 **راهنمای {FEATURES[fid]['label']}**\n\n{_HELP[fid]}"
 
 
 def build_account_page(owner, uid, ctx=0):
@@ -678,21 +741,25 @@ def _list_page(owner, uid, ctx, kind, page, items):
     return BANNER_TEXT + f"{title}\n\n{body}", kb
 
 
-def _font_page(owner, uid, ctx):
-    cur = str(get_font(uid))
+def _font_page(owner, uid, ctx, target=""):
+    bio = target == "bio"
+    cur = str(get_bio_font(uid) if bio else get_font(uid))
     kb, row = [], []
-    for i, nm in enumerate(FONT_NAMES):
+    for i in range(len(FONT_NAMES)):
         on = cur == str(i)
-        row.append(_btn(("✅ " if on else "") + nm, up._cb(owner, "cs", str(i), "", ctx), "g" if on else "b"))
-        if len(row) == 2:
+        row.append(_btn(("✅ " if on else "") + font_sample(i),
+                        up._cb(owner, "cs", str(i), target, ctx), "g" if on else "b"))
+        if len(row) == 3:
             kb.append(row)
             row = []
     if row:
         kb.append(row)
     on_r = cur == "random"
-    kb.append([_btn(("✅ " if on_r else "") + "🎲 تصادفی", up._cb(owner, "cs", "r", "", ctx), "g" if on_r else "b")])
-    kb.append([_btn("🔙 بازگشت", up._cb(owner, "desc", "clock", "p1", ctx), "r")])
-    return BANNER_TEXT + "🔤 **فونت ساعت**\n\nفونت اعداد ساعتی که کنار اسمت نشون داده می‌شه رو انتخاب کن:", kb
+    kb.append([_btn(("✅ " if on_r else "") + "🎲 تصادفی", up._cb(owner, "cs", "r", target, ctx), "g" if on_r else "b")])
+    back = "bio_clock" if bio else "clock"
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "desc", back, "p1", ctx), "r")])
+    name = "ساعت بیو" if bio else "ساعت نام"
+    return BANNER_TEXT + f"🔤 **فونت {name}**\n\nیکی از نمونه‌ها را انتخاب کن:", kb
 
 
 async def _fake_action(client, chat_id, action, secs):
@@ -784,9 +851,9 @@ def build_deck(owner, uid, ctx, section):
         return text, kb
     if section == "core":
         kb = [
-            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "r")],
+            [_btn("تنظیمات سلف", up._cb(owner, "ss", "", "", ctx), "b")],
             [_btn("اطلاعات حساب", up._cb(owner, "desc", "info", "p1", ctx), "b")],
-            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
+            [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "g")],
         ] + back
         text = "۳  **هسته**\nتنظیم، مشخصات، زمان اشتراک."
         return text, kb
@@ -904,11 +971,22 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         return True
 
     # ── فونت ساعت ──
+    if cmd == "hp":
+        if a not in _CLOCK_HELP and a not in _HELP:
+            await ev.answer("⚠️ راهنما پیدا نشد.", alert=True)
+            return True
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "desc", a, FEATURES[a]["page"], ctx), "r")]]
+        await _edit(ev, BANNER_TEXT + _help_text(a), kb)
+        await ev.answer()
+        return True
+
     if cmd in ("cf", "cs"):
+        target = "bio" if (a if cmd == "cf" else b) == "bio" else ""
+        save_font = set_bio_font if target else set_font
         toast = None
         if cmd == "cs":
             if a == "r":
-                set_font(uid, "random")
+                save_font(uid, "random")
             else:
                 try:
                     idx = int(a)
@@ -917,9 +995,9 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
                 if not 0 <= idx < len(FONT_NAMES):
                     await ev.answer("⚠️ فونت نامعتبره.", alert=True)
                     return True
-                set_font(uid, idx)
+                save_font(uid, idx)
             toast = "✅ فونت ذخیره شد"
-        text, kb = _font_page(owner, uid, ctx)
+        text, kb = _font_page(owner, uid, ctx, target)
         await _edit(ev, text, kb)
         await ev.answer(toast) if toast else await ev.answer()
         return True
@@ -1015,10 +1093,13 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         t = time.perf_counter()
         await client.get_me()
         ms = int((time.perf_counter() - t) * 1000)
-        text = BANNER_TEXT + f"📡 **نتیجه پینگ**\n\nپاسخ سرور: `{ms} ms`"
+        text = BANNER_TEXT + (
+            f"**پینگ**\n\nپاسخ سرور: `{ms} ms`\n\n"
+            "سرعت پاسخ‌دهی سرورهای تلگرام به حساب تو را نشان می‌دهد. عدد بالا یعنی اینترنت کند است."
+        )
         kb = [
             [_btn("🔄 محاسبه مجدد", up._cb(owner, "tog", "ping", page, ctx), "b")],
-            [_btn("🔙 بازگشت", up._cb(owner, "cg", page, "", ctx), "r")],
+            [_btn("🔙 بازگشت", up._cb(owner, "ss", "", "", ctx), "r")],
         ]
         await _edit(ev, text, kb)
         await ev.answer("✅ محاسبه شد")
@@ -1036,7 +1117,7 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
             f"• **آیدی:** `{uid}`\n"
             f"• **شماره:** `{phone}`"
         )
-        kb = [[_btn("🔙 بازگشت", up._cb(owner, "cg", page, "", ctx), "r")]]
+        kb = [[_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
         await _edit(ev, text, kb)
         await ev.answer("✅")
         return True
@@ -1090,9 +1171,9 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         except Exception:
             pass
         body = "\n".join(lines) if lines else "موردی نیست."
-        text = BANNER_TEXT + "📊 **آمار سلف**\n\n" + body
+        text = BANNER_TEXT + "📋 **لیست ها**\n\n" + body
         kb = [[_btn("🔄 بروزرسانی", up._cb(owner, "tog", "stats", page, ctx), "b")],
-              [_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")]]
+              [_btn("🔙 بازگشت", up._cb(owner, "ss", "", "", ctx), "r")]]
         await _edit(ev, text, kb)
         await ev.answer("✅")
         return True

@@ -737,7 +737,7 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
 
         text = (event.raw_text or "").strip()
         parts = text.split()
-        arg = parts[1].strip().lower() if len(parts) > 1 else ""
+        arg = " ".join(parts[1:]).strip().lower()
 
         try:
             # 🆕 استفاده از safe_edit_or_silent برای رعایت حالت مخفی

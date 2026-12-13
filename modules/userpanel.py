@@ -165,6 +165,10 @@ def register_user_panel(bot, get_client, can_access):
             from modules import ltmpanel
             await ltmpanel.prefetch(client, uid)
 
+            # قابلیت‌های نمایشی (پینگ، لیست ها و ...) با همان لمس اول اجرا می‌شوند
+            if cmd == "desc" and ltmpanel.FEATURES.get(a, {}).get("kind") == "run":
+                cmd = "tog"
+
             # لیست‌ها، خواندن همه، فیک اکشن، فونت، بازنشانی و روشن/خاموش‌های جدید
             if await ltmpanel.handle(ev, client, owner, uid, cmd, a, b, ctx):
                 return

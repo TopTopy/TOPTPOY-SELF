@@ -242,7 +242,7 @@ def format_number(v) -> str:
         return f"{v:,.10g}"
     return f"{v:,}"
 
-_CLOCK_RE = re.compile(r"\s*\|?\s*🕒\s*\d{1,2}:\d{2}\s*$")
+_CLOCK_RE = re.compile(r"\s*\|?\s*🕒\s*[^\s|:]{1,8}:[^\s|:]{1,8}\s*$")
 
 def strip_clock(about: str) -> str:
     return _CLOCK_RE.sub("", about or "").strip()
@@ -291,10 +291,13 @@ async def _bio_clock_loop(client, uid: int):
             _dt = now_local()
             now = _dt.strftime("%H:%M")
             if now != last and (last is None or _dt.minute % BIO_CLOCK_INTERVAL == 0):
+                from modules.clock import get_bio_font, style_time
+                shown = style_time(now, get_bio_font(uid))
                 base = s.get("bio_base") or ""
-                text = f"{base} | 🕒 {now}" if base else f"🕒 {now}"
+                text = f"{base} | 🕒 {shown}" if base else f"🕒 {shown}"
                 if len(text) > BIO_LIMIT:
-                    text = f"{base[:max(0, BIO_LIMIT - 10)]} | 🕒 {now}".strip()[:BIO_LIMIT]
+                    tail = f" | 🕒 {shown}"
+                    text = (base[:max(0, BIO_LIMIT - len(tail))] + tail).strip()[:BIO_LIMIT]
                 try:
                     await client(functions.account.UpdateProfileRequest(about=text))
                     last = now
