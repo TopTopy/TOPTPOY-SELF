@@ -246,6 +246,20 @@ def build_bridge(client, uid: int):
     ns.render = render
     ns.c_macro_add = c_macro_add
 
+    async def c_macro_del(event, arg=""):
+        await say(event, "این دستور در این نسخه در دسترس نیست.")
+    ns.c_macro_del = c_macro_del
+
+    # generic stub for any other missing c_* handlers extras2 may bind
+    def __getattr_stub(name):
+        async def _stub(event, arg=""):
+            await say(event, f"دستور {name} در این نسخه کامل پیاده نشده.")
+        return _stub
+    # attach common macro stubs
+    for _name in ("c_macro_list", "c_macro_run", "c_macro_clear"):
+        if not hasattr(ns, _name):
+            setattr(ns, _name, __getattr_stub(_name))
+
     _BRIDGES[uid] = ns
     _COMMANDS[uid] = commands
     return ns

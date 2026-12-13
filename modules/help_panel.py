@@ -104,48 +104,45 @@ def item_text(si: int, ii: int) -> str:
 
 
 def build_view(path: str = "0"):
-    """Return (text, list[list[Button]]). path like '0' | '2' | '2:1'"""
+    """Return (text, rows) where rows is list[list[(label, path_key)]].
+    path_key: '0' home, '2' section, '2:1' item, 'x' close.
+    """
     parts = _path_parts(path)
     if not parts:
-        rows = []
-        pair = []
+        rows, pair = [], []
         for i, (name, ic, _) in enumerate(TREE):
-            pair.append(Button.inline((f"{ic} {name}".strip() if ic else name), f"hlp:{i}".encode()))
+            label = f"{ic} {name}".strip() if ic else name
+            pair.append((label, str(i)))
             if len(pair) == 2:
-                rows.append(pair); pair = []
+                rows.append(pair)
+                pair = []
         if pair:
             rows.append(pair)
-        rows.append([Button.inline("• بستن •", b"hlp:x")])
+        rows.append([("• بستن •", "x")])
         return home_text(), rows
 
     si = parts[0]
     if si < 0 or si >= len(TREE):
-        return home_text(), [[Button.inline("• بازگشت •", b"hlp:0")]]
+        return home_text(), [[("• بازگشت •", "0")]]
 
     if len(parts) == 1:
         items = TREE[si][2]
         rows, pair = [], []
         for i, (n, _) in enumerate(items):
-            pair.append(Button.inline(n, f"hlp:{si}:{i}".encode()))
+            pair.append((n, f"{si}:{i}"))
             if len(pair) == 2:
-                rows.append(pair); pair = []
+                rows.append(pair)
+                pair = []
         if pair:
             rows.append(pair)
-        rows.append([
-            Button.inline("• بازگشت •", b"hlp:0"),
-            Button.inline("• بستن •", b"hlp:x"),
-        ])
+        rows.append([("• بازگشت •", "0"), ("• بستن •", "x")])
         return section_text(si), rows
 
     ii = parts[1]
     items = TREE[si][2]
     if ii < 0 or ii >= len(items):
-        return section_text(si), [[Button.inline("• بازگشت •", f"hlp:{si}".encode())]]
-    return item_text(si, ii), [[
-        Button.inline("• بازگشت •", f"hlp:{si}".encode()),
-        Button.inline("• بستن •", b"hlp:x"),
-    ]]
-
+        return section_text(si), [[("• بازگشت •", str(si))]]
+    return item_text(si, ii), [[("• بازگشت •", str(si)), ("• بستن •", "x")]]
 
 
 def _kb_for(owner: int, path: str):
@@ -153,17 +150,9 @@ def _kb_for(owner: int, path: str):
     kb = []
     for row in raw_rows:
         kb_row = []
-        for b in row:
-            d = (b.data or b"").decode(errors="ignore")
-            if d in ("hlp:x", "x") or d.endswith(":x") or d == "hlp:x":
-                cb = f"hlp|{owner}|x"
-            else:
-                # original builder uses hlp:PATH
-                pth = d[4:] if d.startswith("hlp:") else d
-                if not pth:
-                    pth = "0"
-                cb = f"hlp|{owner}|{pth}"
-            kb_row.append(Button.inline(b.text, cb.encode()))
+        for label, pth in row:
+            cb = f"hlp|{owner}|{pth}"
+            kb_row.append(Button.inline(label, cb.encode()))
         kb.append(kb_row)
     return text, kb
 
