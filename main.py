@@ -38,6 +38,7 @@ from modules.banner_comment import is_banner_command, handle_command as banner_h
 from modules.enemy_curse import is_enemy_curse_command, handle_command as enemy_curse_handle_command
 from modules.settings_backup import is_settings_backup_command, handle_command as settings_backup_handle_command
 from modules.selff.bridge import attach_selff
+from modules.help_panel import is_help_command, handle_help_command
 
 
 # configuration filenames
@@ -499,6 +500,11 @@ async def main():
     attach_autodelete(client, client.uid)
     attach_fun_edit(client, client.uid)
     attach_selff(client, client.uid)
+    try:
+        import os as _os
+        client.help_bot_username = _os.environ.get("BOT_USERNAME") or (load_bot_config().get("bot_username") if "load_bot_config" in dir() else None)
+    except Exception:
+        client.help_bot_username = __import__("os").environ.get("BOT_USERNAME")
     from modules.shoptools import attach as attach_shop
     attach_shop(client, client.uid)
 
@@ -511,6 +517,7 @@ async def main():
         # نرمال‌سازی: ماژول‌ها هنوز با پیشوند "." چک می‌کنند
         check_text = text if text.startswith(".") else ("." + text)
         handlers = [
+            (is_help_command, handle_help_command, "help_panel"),
             (is_textmode_command, textmode_handle_command, "textmode"),
             (is_tabchi_command, tabchi_handle_command, "tabchi"),
             (is_guard_command, guard_handle_command, "guard"),

@@ -125,6 +125,9 @@ def register_user_panel(bot, get_client, can_access):
                 await ev.answer([], cache_time=0, private=True, switch_pm="🔐 اول توی ربات وارد حسابت شو", switch_pm_param="start")
                 return
             q = (ev.text or "").strip()
+            # راهنمای اینلاین جداگانه در help_panel ثبت می‌شود
+            if q.strip().lower() in ("help", "راهنما", "helpmenu", "hm", "guide"):
+                return
             try: ctx = int(q)
             except ValueError: ctx = 0
             from modules import ltmpanel
