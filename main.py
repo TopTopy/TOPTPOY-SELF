@@ -41,14 +41,11 @@ EXAMPLE_CONFIG_FILE = "config.example.json"
 # 🆕 دیکشنری ترجمه دستورات فارسی به انگلیسی
 # ═══════════════════════════════════════════════════════════════════════════
 PERSIAN_COMMANDS = {
-    # میو
     ".میو خودکار روشن": "/automeow instant",
     ".میو خودکار خاموش": "/automeow off",
     ".میو زمان‌دار": "/automeow schedule 30",
     ".میو روشن": "/automeow instant",
     ".میو خاموش": "/automeow off",
-
-    # ماهی
     ".ماهی خودکار روشن": "/autofish sell instant",
     ".ماهی خودکار خاموش": "/autofish off",
     ".ماهی فروش": "/autofish sell instant",
@@ -57,36 +54,55 @@ PERSIAN_COMMANDS = {
     ".ماهی فروش زمان‌دار": "/autofish sell schedule",
     ".ماهی پیشی زمان‌دار": "/autofish feed schedule",
     ".ماهی یخچال زمان‌دار": "/autofish fridge schedule",
-
-    # نجات
     ".نجات پیشی روشن": "/autocatch on",
     ".نجات پیشی خاموش": "/autocatch off",
     ".نجات روشن": "/autocatch on",
     ".نجات خاموش": "/autocatch off",
-
-    # یخچال
     ".یخچال خودکار روشن": "/autofridge sell instant",
     ".یخچال خودکار خاموش": "/autofridge off",
     ".یخچال روشن": "/autofridge sell instant",
     ".یخچال خاموش": "/autofridge off",
     ".یخچال فروش": "/autofridge sell instant",
     ".یخچال پیشی": "/autofridge feed instant",
-
-    # حالت مخفی
     ".حالت مخفی": "/show off",
     ".مخفی": "/show off",
     ".نمایش": "/show on",
-
-    # زمان‌بندی
     ".زمان‌بندی": "/sched",
-
-    # میانبر
     ".میانبر": "/alias",
-
-    # وضعیت و راهنما
     ".وضعیت": "/status",
     ".راهنما": "/help",
     ".کمک": "/help",
+    "میو خودکار روشن": "/automeow instant",
+    "میو خودکار خاموش": "/automeow off",
+    "میو زمان‌دار": "/automeow schedule 30",
+    "میو روشن": "/automeow instant",
+    "میو خاموش": "/automeow off",
+    "ماهی خودکار روشن": "/autofish sell instant",
+    "ماهی خودکار خاموش": "/autofish off",
+    "ماهی فروش": "/autofish sell instant",
+    "ماهی پیشی": "/autofish feed instant",
+    "ماهی یخچال": "/autofish fridge instant",
+    "ماهی فروش زمان‌دار": "/autofish sell schedule",
+    "ماهی پیشی زمان‌دار": "/autofish feed schedule",
+    "ماهی یخچال زمان‌دار": "/autofish fridge schedule",
+    "نجات پیشی روشن": "/autocatch on",
+    "نجات پیشی خاموش": "/autocatch off",
+    "نجات روشن": "/autocatch on",
+    "نجات خاموش": "/autocatch off",
+    "یخچال خودکار روشن": "/autofridge sell instant",
+    "یخچال خودکار خاموش": "/autofridge off",
+    "یخچال روشن": "/autofridge sell instant",
+    "یخچال خاموش": "/autofridge off",
+    "یخچال فروش": "/autofridge sell instant",
+    "یخچال پیشی": "/autofridge feed instant",
+    "حالت مخفی": "/show off",
+    "مخفی": "/show off",
+    "نمایش": "/show on",
+    "زمان‌بندی": "/sched",
+    "میانبر": "/alias",
+    "وضعیت": "/status",
+    "راهنما": "/help",
+    "کمک": "/help",
 }
 
 
@@ -370,7 +386,7 @@ async def main():
     async def _sched_h(ev):
         await sched_command(ev)
 
-    @client.on(events.NewMessage(pattern=r'^\.سلف(?:\s+.*)?$', outgoing=True))
+    @client.on(events.NewMessage(pattern=r'^\.?سلف(?:\s+.*)?$', outgoing=True))
     async def _self_repeat_h(ev):
         await handle_self_repeat_command(ev)
 
@@ -418,7 +434,7 @@ async def main():
     # 🆕 پنل شیشه‌ای
     # ═══════════════════════════════════════════════════════════════════════
 
-    @client.on(events.NewMessage(pattern=r'^\.پنل(?:\s+.*)?$', outgoing=True))
+    @client.on(events.NewMessage(pattern=r'^\.?پنل(?:\s+.*)?$', outgoing=True))
     async def force_panel(ev):
         """پنل متنی تک‌سشن؛ بدون نیاز به ربات واسط یا Inline Mode."""
         try:
@@ -430,16 +446,22 @@ async def main():
     # 🆕 دستورات فارسی
     # ═══════════════════════════════════════════════════════════════════════
 
-    @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
+    @client.on(events.NewMessage(outgoing=True))
     async def persian_command_handler(ev):
-        raw_text = ev.raw_text.strip()
-
-        # .پنل قبلاً هندل شده
-        if raw_text == ".پنل":
+        raw_text = (ev.raw_text or "").strip()
+        if not raw_text:
             return
 
-        # ترجمه کن
+        # پنل قبلاً هندل شده
+        if raw_text in (".پنل", "پنل") or raw_text.startswith(".پنل ") or raw_text.startswith("پنل "):
+            return
+
+        # با نقطه و بدون نقطه
         english_command = PERSIAN_COMMANDS.get(raw_text)
+        if english_command is None and not raw_text.startswith("."):
+            english_command = PERSIAN_COMMANDS.get("." + raw_text)
+        if english_command is None and raw_text.startswith("."):
+            english_command = PERSIAN_COMMANDS.get(raw_text[1:])
 
         if english_command:
             try:
@@ -471,9 +493,14 @@ async def main():
     from modules.shoptools import attach as attach_shop
     attach_shop(client, client.uid)
 
-    @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
+    @client.on(events.NewMessage(outgoing=True))
     async def _extras_command_h(ev):
+        """دستورات ماژول‌ها؛ با نقطه و بدون نقطه هر دو کار می‌کنند."""
         text = (ev.raw_text or "").strip()
+        if not text:
+            return
+        # نرمال‌سازی: ماژول‌ها هنوز با پیشوند "." چک می‌کنند
+        check_text = text if text.startswith(".") else ("." + text)
         handlers = [
             (is_textmode_command, textmode_handle_command, "textmode"),
             (is_tabchi_command, tabchi_handle_command, "tabchi"),
@@ -491,29 +518,13 @@ async def main():
             (is_extras_command, extras_handle_command, "extras"),
         ]
         for check, handler, name in handlers:
-            if check(text):
+            if check(check_text) or check(text):
                 try:
-                    await handler(ev, client, client.uid, text)
+                    # به هندلر نسخه با نقطه بده تا منطق داخلی ماژول‌ها نشکنه
+                    await handler(ev, client, client.uid, check_text if check(check_text) else text)
                 except Exception as e:
                     print(f"[!] {name} command error: {type(e).__name__}: {e}")
                 return
-
-
-    @client.on(events.NewMessage(outgoing=True))
-    async def _shop_nodot_h(ev):
-        """دستورات فروشگاهی بدون نقطه: ولت / گیفت / دیجی"""
-        text = (ev.raw_text or "").strip()
-        if not text or text.startswith("."):
-            return
-        try:
-            from modules.shoptools import is_shop_command, handle_command as shop_handle_command
-        except Exception:
-            return
-        if is_shop_command(text):
-            try:
-                await shop_handle_command(ev, client, client.uid, text)
-            except Exception as e:
-                print(f"[!] shop nodot error: {type(e).__name__}: {e}")
 
     print("[+] Persian commands & panel loaded.")
 
