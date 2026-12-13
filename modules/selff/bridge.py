@@ -348,12 +348,34 @@ def attach_selff(client, uid: int):
     except Exception as e:
         log.exception("selff load error: %s", e)
 
+    try:
+        from modules.selff.core_bind import attach_core
+        attach_core(client, uid, m.store, m.COMMANDS)
+    except Exception as e:
+        log.exception("selff core attach failed: %s", e)
+
     commands = m.COMMANDS
     # sort aliases longest-first for matching
     aliases = sorted(commands.keys(), key=len, reverse=True)
 
     @client.on(events.NewMessage(outgoing=True))
     async def _selff_dispatch(ev):
+        try:
+            from modules.selff.core_bind import use as _use_core
+            _core_tok = _use_core(int(uid))
+        except Exception:
+            _core_tok = None
+        try:
+            await _selff_dispatch_body(ev)
+        finally:
+            if _core_tok is not None:
+                try:
+                    from modules.selff import core_bind as _cb
+                    _cb._uid.reset(_core_tok)
+                except Exception:
+                    pass
+
+    async def _selff_dispatch_body(ev):
         raw = (ev.raw_text or "").strip()
         if not raw:
             return
