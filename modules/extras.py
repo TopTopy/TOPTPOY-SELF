@@ -28,7 +28,7 @@ FLAG_INFO = {
     "bio_clock": ("📝 ساعت بایو", "ساعت زنده داخل بیو"),
     "autoreply": ("💬 پاسخ‌ها", "پاسخ خودکار به کلمات کلیدی در پیوی"),
     "secretary": ("🧑‍💼 منشی", "جواب خودکار پیوی"),
-    "react_chat": ("😊 واکنش پیوی", "واکنش خودکار به پیام‌های پیوی"),
+    "react_chat": ("😊 ری اکشن پیوی", "واکنش خودکار به پیام‌های پیوی"),
     "stay_online": ("🟢 آنلاین ماندن", "همیشه آنلاین بمون"),
     "anti_delete": ("🗑 ضد حذف", "نسخه‌ی پیام‌های حذف‌شده در Saved Messages"),
     "anti_edit": ("✏️ ضد ویرایش", "متن قبلی پیام‌های ویرایش‌شده"),
@@ -50,7 +50,7 @@ COMMAND_PREFIXES = tuple(FLAG_COMMANDS) + (
     ".اکشنچت", ".اکشن‌چت",
 )
 CHAT_LISTS = {
-    "react_channels": "📢 واکنش کانال",
+    "react_channels": "📢 ری اکشن کانال",
     "welcome_chats": "👋 خوش‌آمدگویی",
     "first_comment_channels": "💬 کامنت اول",
 }
@@ -61,6 +61,7 @@ DEFAULTS = {
     "force_join_channels": [],
     "enemies": [], "friends": [], "mutes": [],
     "filter_words": [],
+    "react_users": {},  # {user_id_str: emoji}
     "action_chats": {},  # {chat_id_str: "typing"|"game"|"record-audio"|...}
     "rules": {},
     "secretary_text": "سلام! الان در دسترس نیستم، در اولین فرصت جواب میدم 🙏",
@@ -317,9 +318,8 @@ async def _bio_clock_loop(client, uid: int):
 
 _LOOPS = {"stay_online": _stay_online_loop, "bio_clock": _bio_clock_loop}
 
-# حالت کم‌مصرف: ساعت بیو و آنلاین‌ماندن به‌صورت پیش‌فرض غیرفعالن.
-# برای روشن کردنشون: export ENABLE_BG_LOOPS=1
-BG_LOOPS_ENABLED = os.environ.get("ENABLE_BG_LOOPS", "0") == "1"
+# حلقه‌های پس‌زمینه همیشه فعال‌اند (حالت کم‌مصرف برداشته شده)
+BG_LOOPS_ENABLED = True
 
 def _start_loop(client, uid: int, name: str):
     if not BG_LOOPS_ENABLED:
@@ -573,6 +573,11 @@ def attach(client, uid: int):
                     asyncio.create_task(_terminate_other_sessions(client))
                 return
 
+            # ── ری اکشن مخصوص یک نفر (پیوی و گروه) ──
+            per_user = (s.get("react_users") or {}).get(str(getattr(sender, "id", "")))
+            if per_user and (ev.is_private or ev.is_group):
+                asyncio.create_task(_react(client, ev.chat_id, msg.id, per_user))
+
             # ── channel posts: react + first comment ──
             if ev.is_channel and not ev.is_group:
                 ch_ids = _as_int_list(s.get("react_channels", []))
@@ -646,7 +651,7 @@ def attach(client, uid: int):
                 while len(recent) > MAX_CACHE:
                     recent.popitem(last=False)
 
-            if f.get("react_chat"):
+            if f.get("react_chat") and not per_user:
                 asyncio.create_task(_react(client, ev.chat_id, msg.id, s["react_emoji"]))
 
             now = time.time()
@@ -692,6 +697,30 @@ def attach(client, uid: int):
                     await msg.reply(s["secretary_text"])
         except Exception as e:
             print(f"[!] [EXTRAS] incoming ({uid}): {type(e).__name__}: {e}")
+
+    @client.on(events.NewMessage(outgoing=True, pattern=r"^\.?(تنظیم|حذف) ری[ \u200c]?اکشن(?:\s+(\S+))?$"))
+    async def _react_user(ev):
+        try:
+            action, emoji = ev.pattern_match.group(1), ev.pattern_match.group(2)
+            reply = await ev.get_reply_message() if ev.is_reply else None
+            target = getattr(reply, "sender_id", None)
+            s = get(uid)
+            users = s.setdefault("react_users", {})
+            if not target or target == uid:
+                text = "**روی پیام شخص مورد نظر ریپلای کن**"
+            elif action == "حذف":
+                users.pop(str(target), None)
+                save(uid)
+                text = "**ری اکشن این شخص حذف شد**"
+            elif not emoji:
+                text = "**ایموجی را هم بنویس: تنظیم ری اکشن 🔥**"
+            else:
+                users[str(target)] = emoji
+                save(uid)
+                text = f"**ری اکشن {emoji} برای این شخص تنظیم شد**"
+            await safe_edit_or_silent(ev, text)
+        except Exception as e:
+            print(f"[!] [EXTRAS] react_user ({uid}): {type(e).__name__}: {e}")
 
     @client.on(events.MessageDeleted())
     async def _deleted(ev):
@@ -870,7 +899,7 @@ async def handle_command(event, client, uid: int, text: str):
         elif sub == "متن" and len(args) > 1:
             s["secretary_text"] = t[len(cmd):].strip()[len("متن"):].strip()
             save(uid)
-            await safe_edit_or_silent(event, "✅ متن منشی ذخیره شد.")
+            await safe_edit_or_silent(event, "**متن منشی با موفقیت ذخیره شد**")
         elif sub == "ساعت":
             val = args[1] if len(args) > 1 else ""
             if val == "حذف":

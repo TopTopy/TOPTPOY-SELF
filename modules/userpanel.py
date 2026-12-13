@@ -154,7 +154,11 @@ def register_user_panel(bot, get_client, can_access):
             if ev.sender_id != owner: return await ev.answer("❌ این پنل مال شما نیست.", alert=True)
             if cmd == "noop": return await ev.answer()
             if cmd == "cl":
-                await _edit(ev, "❌ پنل بسته شد.", None)
+                sender = await ev.get_sender()
+                name = " ".join(filter(None, [getattr(sender, "first_name", None),
+                                              getattr(sender, "last_name", None)])) or str(owner)
+                name = name.replace("*", "").replace("[", "").replace("`", "")
+                await _edit(ev, f"**پنل توسط ( {name} ) بسته شد**", None)
                 return await ev.answer()
                 
             client = get_client(owner)
@@ -174,7 +178,14 @@ def register_user_panel(bot, get_client, can_access):
                 return
 
             async def show(text, kb, toast=None, alert=False):
-                status, info = await _edit(ev, text, kb, bot=bot, media=None)
+                media = None
+                if cmd in ("sm", "sp", "ss", "desc"):
+                    from modules.anime_media import random_feature_media
+                    media = await random_feature_media()
+                elif cmd == "mn":
+                    from modules.anime_media import media_for_send
+                    media = await media_for_send("welcome")
+                status, info = await _edit(ev, text, kb, bot=bot, media=media)
                 if status in (edit_guard.THROTTLED, edit_guard.FLOOD):
                     return await ev.answer()
                 if toast is None: await ev.answer()

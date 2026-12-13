@@ -526,7 +526,8 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
             ):
                 if check(text):
                     try:
-                        await handler(event, event.client, user_id, text)
+                        from modules.show import run_command
+                        await run_command(handler, name, event, event.client, user_id, text)
                     except Exception as err:
                         print(f"[!] {name} command error (user {user_id}): {type(err).__name__}: {err}")
                     return
@@ -1111,7 +1112,7 @@ async def resume_all_sessions(main_config: dict) -> None:
                             "phone": row.get("phone") or "",
                             "first_name": row.get("first_name") or "",
                             "last_name": row.get("last_name") or "",
-                            "subscription_expire": -1,
+                            "subscription_expire": 0,
                         }
             print(f"[RESUME] users table with session: {sum(1 for r in db_rows_by_uid.values() if r.get('session_string'))}")
         except Exception as exc:
@@ -1193,8 +1194,6 @@ async def resume_all_sessions(main_config: dict) -> None:
                                 u["first_name"] = db_row.get("first_name")
                             if db_row.get("last_name") and not u.get("last_name"):
                                 u["last_name"] = db_row.get("last_name")
-                        if not u.get("subscription_expire"):
-                            u["subscription_expire"] = -1
                         if user_record:
                             for k, v in user_record.items():
                                 u.setdefault(k, v)

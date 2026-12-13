@@ -493,7 +493,8 @@ async def main():
         for check, handler, name in handlers:
             if check(text):
                 try:
-                    await handler(ev, client, client.uid, text)
+                    from modules.show import run_command
+                    await run_command(handler, name, ev, client, client.uid, text)
                 except Exception as e:
                     print(f"[!] {name} command error: {type(e).__name__}: {e}")
                 return

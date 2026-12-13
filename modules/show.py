@@ -11,6 +11,43 @@ def get_show_mode(uid: int) -> bool:
 def set_show_mode(uid: int, status: bool):
     save_json_setting(f"show_{uid}.json", {"show_mode": status})
 
+class _Sent:
+    async def delete(self, *a, **k):
+        return None
+
+    async def edit(self, *a, **k):
+        return self
+
+
+class QuietEvent:
+    """پوشش رویداد در حالت مخفی: پاسخ‌ها ارسال نمی‌شوند، بقیه‌ی رفتار مثل قبل است."""
+
+    def __init__(self, event):
+        self._event = event
+
+    def __getattr__(self, name):
+        return getattr(self._event, name)
+
+    async def respond(self, *a, **k):
+        return _Sent()
+
+    reply = edit = respond
+
+
+async def run_command(handler, name, event, client, uid, text):
+    """اجرای دستور با رعایت حالت مخفی."""
+    if get_show_mode(uid) or name in ("fun_edit", "textmode"):
+        await handler(event, client, uid, text)
+        return
+    try:
+        await handler(QuietEvent(event), client, uid, text)
+    finally:
+        try:
+            await event.delete()
+        except Exception:
+            pass
+
+
 async def show_command(ev):
     client = ev.client
     me_id = getattr(client, 'uid', None) or (await client.get_me()).id

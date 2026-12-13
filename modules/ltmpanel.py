@@ -79,13 +79,13 @@ FEATURES = {
                   "desc": "🧑‍💼 **منشی**\n\nبه پیوی‌ها با متن منشی جواب می‌دهد؛ برای هر نفر حداکثر هر ۶ ساعت یک‌بار.\nمتن و ساعت کاری با دستور `.منشی` تنظیم می‌شود."},
     "stay_online": {"page": "p2", "label": "آنلاین ماندن", "kind": "toggle",
                     "short": "همیشه آنلاین دیده شدن",
-                    "desc": "🟢 **آنلاین ماندن**\n\nهر ۱۲۰ ثانیه یک سیگنال می‌فرستد تا اکانت همیشه آنلاین دیده شود.\n\n⚠️ در نسخه کم‌مصرف پیش‌فرض غیرفعاله؛ برای روشن شدن قبل از اجرا `export ENABLE_BG_LOOPS=1` بزن."},
-    "react_chat": {"page": "p2", "label": "واکنش پیوی", "kind": "toggle",
+                    "desc": "🟢 **آنلاین ماندن**\n\nهر ۱۲۰ ثانیه یک سیگنال می‌فرستد تا اکانت همیشه آنلاین دیده شود."},
+    "react_chat": {"page": "p2", "label": "ری اکشن پیوی", "kind": "toggle",
                    "short": "واکنش خودکار به پیام‌های پیوی",
-                   "desc": "😊 **واکنش پیوی**\n\nبه پیام‌های پیوی، ایموجی تعیین‌شده را واکنش می‌گذارد.\nایموجی با دستور `.واکنش` تنظیم می‌شود."},
-    "react_channels": {"page": "p2", "label": "واکنش کانال", "kind": "nav",
+                   "desc": "😊 **ری اکشن پیوی**\n\nبه پیام‌های پیوی، ایموجی تعیین‌شده را واکنش می‌گذارد.\nایموجی با دستور `.واکنش` تنظیم می‌شود."},
+    "react_channels": {"page": "p2", "label": "ری اکشن کانال", "kind": "nav",
                        "short": "واکنش خودکار به پست‌های کانال‌های انتخابی",
-                       "desc": "📢 **واکنش کانال**\n\nکانال‌هایی که انتخاب کنی، برای هر پست جدید واکنش خودکار می‌گیرند.",
+                       "desc": "📢 **ری اکشن کانال**\n\nکانال‌هایی که انتخاب کنی، برای هر پست جدید واکنش خودکار می‌گیرند.",
                        "nav": [("📋 انتخاب کانال‌ها", "ls", "x", "0")]},
     "read_all": {"page": "p2", "label": "خواندن همه", "kind": "nav",
                  "short": "علامت‌زدن همه‌ی چت‌ها به‌عنوان خوانده‌شده",
@@ -95,6 +95,12 @@ FEATURES = {
                     "short": "نمایش تایپ، ضبط ویس یا بازی ساختگی",
                     "desc": "🎭 **فیک اکشن**\n\nیک وضعیت ساختگی (تایپ، ویس، ویدیو، عکس، بازی) در چت نشان می‌دهد.\nفقط داخل چت کار می‌کند؛ پنل را از همان چت باز کن.",
                     "nav": [("🎭 شروع فیک اکشن", "in", "act", "")]},
+
+    "action_mode": {"page": "p2", "label": "حالت اکشن", "kind": "nav",
+                    "short": "فیک اکشن و آنلاین ماندن",
+                    "desc": "**حالت اکشن**\n\nفیک اکشن و آنلاین ماندن.",
+                    "nav": [("آنلاین ماندن", "desc", "stay_online", "p2"),
+                            ("فیک اکشن", "desc", "fake_action", "p2")]},
 
     # ── صفحه ۳: بازی ──
     "meow": {"page": "p3", "label": "میو", "kind": "toggle", "chat": True,
@@ -297,7 +303,7 @@ SELF_ITEMS_PER_PAGE = 8
 SELF_PAGE1_EXTRA = []  # رزرو
 SELF_MENU_ORDER = [
     # صفحه ۲+: خودکار، بازی، امنیت، ابزار، ظاهر
-    "stay_online", "react_chat", "react_channels", "read_all", "fake_action", "autodelete",
+    "action_mode", "react_chat", "react_channels", "read_all", "autodelete",
     "joinqueue", "tabchi",
     "meow", "fish", "fridge", "catch", "autobat", "feed_cat",
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
@@ -388,7 +394,7 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         src_page = f.get("page", "p1")
         label = re.sub(r'^[^\w؀-ۿ]+', '', f.get("label", fid)).strip() or fid
         row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), "g"))
-        if len(row) == 2:
+        if len(row) == 2 or fid == "action_mode":
             kb.append(row)
             row = []
     if row:
@@ -480,7 +486,11 @@ def build_feature_page(owner, uid, ctx, feat_id, page):
     for label, cmd, a, b in f.get("nav", []):
         kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
 
-    kb.append([_btn("🔙 بازگشت", up._cb(owner, "sm", "", "", ctx), "r")])
+    if feat_id in ("stay_online", "fake_action"):
+        back = up._cb(owner, "desc", "action_mode", "p2", ctx)
+    else:
+        back = up._cb(owner, "sm", "", "", ctx)
+    kb.append([_btn("🔙 بازگشت", back, "r")])
     return BANNER_TEXT + f["desc"] + extra, kb
 
 
@@ -508,11 +518,12 @@ _CLOCK_HELP = {
 
 
 _HELP = {
+    "action_mode": "آنلاین ماندن: `.آنلاین روشن` و `.آنلاین خاموش`\nفیک اکشن: `.اکشن تایپ 10`",
     "autoreply": 'به کلمه\u200cی کلیدی در پیوی، جوابی که تعریف کرده\u200cای داده می\u200cشود.\n\nروشن: `.پاسخ روشن`\nخاموش: `.پاسخ خاموش`\nافزودن: `.پاسخ افزودن سلام | علیک سلام`\nحذف: `.پاسخ حذف سلام`\nلیست: `.پاسخ لیست`',
     "secretary": 'به پیوی\u200cها با متن منشی جواب می\u200cدهد (برای هر نفر هر ۶ ساعت یک\u200cبار).\n\nروشن: `.منشی روشن`\nخاموش: `.منشی خاموش`\nمتن: `.منشی متن الان نیستم`\nساعت کاری: `.منشی ساعت 9-17`\nحذف ساعت کاری: `.منشی ساعت حذف`',
     "show": 'وقتی روشن است، جواب دستورها نمایش داده نمی\u200cشود.\n\nروشن: `.حالت مخفی`\nخاموش: `.نمایش`',
-    "stay_online": 'هر چند دقیقه سیگنال می\u200cفرستد تا آنلاین دیده شوی.\n\nروشن: `.آنلاین روشن`\nخاموش: `.آنلاین خاموش`\n⚠️ نیاز به `ENABLE_BG_LOOPS=1` دارد.',
-    "react_chat": 'روی پیام\u200cهای پیوی واکنش خودکار می\u200cگذارد.\n\nروشن: `.واکنش روشن`\nخاموش: `.واکنش خاموش`\nتغییر ایموجی: `.واکنش ایموجی 🔥`',
+    "stay_online": 'هر چند دقیقه سیگنال می\u200cفرستد تا آنلاین دیده شوی.\n\nروشن: `.آنلاین روشن`\nخاموش: `.آنلاین خاموش`',
+    "react_chat": 'روی پیام\u200cهای پیوی واکنش خودکار می\u200cگذارد.\n\nروشن: `.واکنش روشن`\nخاموش: `.واکنش خاموش`\nتغییر ایموجی: `.واکنش ایموجی 🔥`\n\nفقط برای یک نفر (روی پیامش ریپلای کن):\n`تنظیم ری اکشن 🔥`\n`حذف ری اکشن`',
     "react_channels": 'پست\u200cهای جدید کانال\u200cهای انتخابی واکنش می\u200cگیرند.\n\nکانال\u200cها را از دکمه\u200cی «انتخاب کانال\u200cها» روشن یا خاموش کن.\nایموجی: `.واکنش ایموجی 🔥`',
     "read_all": 'همه\u200cی چت\u200cها را خوانده\u200cشده علامت می\u200cزند.\n\nفقط دکمه\u200cی «خواندن همه\u200cی چت\u200cها» را بزن؛ دستور جداگانه ندارد.',
     "fake_action": 'چند ثانیه وضعیت ساختگی در چت نشان می\u200cدهد.\n\nموقت: `.اکشن تایپ 10`\nدائمی همین چت: `.اکشنچت تایپ`\nتوقف دائمی: `.اکشنچت خاموش`\nانواع: تایپ، ویس، ویدیو، عکس، بازی',
@@ -897,7 +908,7 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
         await ev.answer("✅ تنظیمات ذخیره شد؛ روی اجرای بعدی اعمال می‌شود.")
         return True
 
-    # ── لیست چت‌ها (میو، ماهی، یخچال، نجات، خفاش، واکنش کانال، خوش‌آمدگویی) ──
+    # ── لیست چت‌ها (میو، ماهی، یخچال، نجات، خفاش، ری اکشن کانال، خوش‌آمدگویی) ──
     if cmd in ("ls", "lr", "lt"):
         kind = a
         if kind not in _LIST_BACK:
@@ -1125,10 +1136,7 @@ async def handle(ev, client, owner, uid, cmd, a, b, ctx):
     # ── روشن/خاموش فلگ‌های ساده و حالت مخفی ──
     if a in extras.FLAG_INFO:
         val = await extras.toggle_flag(client, uid, a)
-        if a in ("stay_online", "bio_clock") and not val and not extras.BG_LOOPS_ENABLED:
-            msg = "🔴 در نسخه کم‌مصرف غیرفعاله؛ با ENABLE_BG_LOOPS=1 فعال می‌شه."
-        else:
-            msg = f"{FEATURES[a]['label']}: {'روشن' if val else 'خاموش'}"
+        msg = f"{FEATURES[a]['label']}: {'روشن' if val else 'خاموش'}"
     elif a == "show":
         new_show = not get_show_mode(uid)
         set_show_mode(uid, new_show)
