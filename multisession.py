@@ -508,21 +508,7 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
             from modules.fun_edit import is_fun_edit_command, handle_command as fun_edit_handle_command
             from modules.backup import is_backup_command, handle_command as backup_handle_command
             from modules.extras import is_extras_command, handle_command as extras_handle_command
-            from modules.help_panel import is_help_command, handle_help_command
-            from modules.ai_chat import is_ai_command, handle_command as ai_handle_command
-            from modules.info_tools import is_info_tools_command, handle_command as info_tools_handle_command
-            from modules.auto_text import is_auto_text_command, handle_command as auto_text_handle_command
-            from modules.banner_comment import is_banner_command, handle_command as banner_handle_command
-            from modules.enemy_curse import is_enemy_curse_command, handle_command as enemy_curse_handle_command
-            from modules.settings_backup import is_settings_backup_command, handle_command as settings_backup_handle_command
             for check, handler, name in (
-                (is_help_command, handle_help_command, "help_panel"),
-                (is_ai_command, ai_handle_command, "ai"),
-                (is_info_tools_command, info_tools_handle_command, "info_tools"),
-                (is_auto_text_command, auto_text_handle_command, "auto_text"),
-                (is_banner_command, banner_handle_command, "banner"),
-                (is_enemy_curse_command, enemy_curse_handle_command, "enemy_curse"),
-                (is_settings_backup_command, settings_backup_handle_command, "settings_backup"),
                 (is_textmode_command, textmode_handle_command, "textmode"),
                 (is_tabchi_command, tabchi_handle_command, "tabchi"),
                 (is_guard_command, guard_handle_command, "guard"),
@@ -666,24 +652,6 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
         attach_extras(client, user_id)
     except Exception as e:
         print(f"[!] Extras attach error: {e}")
-    try:
-        from modules.selff.bridge import attach_selff
-        attach_selff(client, user_id)
-        try:
-            import os as _os
-            # اولویت: یوزرنیم واقعی ربات مدیریت که بعد از start ست می‌شود
-            client.help_bot_username = (
-                PANEL_BOT_USERNAME
-                or _os.environ.get("BOT_USERNAME")
-                or _os.environ.get("PANEL_BOT_USERNAME")
-                or ""
-            )
-            if client.help_bot_username:
-                print(f"[+] help bot username for uid={user_id}: @{client.help_bot_username}")
-        except Exception as e:
-            print(f"[!] set help_bot_username: {e}")
-    except Exception as e:
-        print(f"[!] Selff bridge attach error: {e}")
     try:
         from modules.textmode import attach as attach_textmode
         attach_textmode(client, user_id)

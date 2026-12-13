@@ -41,7 +41,6 @@ from modules.utils import load_json_setting, save_json_setting, convert_persian_
 from modules.proxy import get_proxy_kwargs
 from modules.info import get_info_text_and_entity
 from modules.userpanel import register_user_panel, build_panel, user_panel_prompts
-from modules.help_panel import register_help_panel
 from modules.extras import safe_eval, format_number
 from modules.anime_media import (
     get_media as get_anime_media,
@@ -821,7 +820,6 @@ async def start_bot_manager(main_config: dict):
     def _panel_can_access(owner_id: int) -> bool:
         return can_user_access(owner_id, load_bot_config(), load_bot_data())
 
-    register_help_panel(bot, _get_live_client, _panel_can_access)
     register_user_panel(bot, _get_live_client, _panel_can_access)
 
     @bot.on(events.NewMessage(pattern=r'^/panel', func=lambda e: e.is_private))

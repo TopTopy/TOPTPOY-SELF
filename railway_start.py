@@ -16,40 +16,6 @@ for d in ("data", "sessions", "settings", "data/saved_media", "data/eventlog"):
 BOT_CFG_PATH = Path("bot_config.json")
 
 
-def _mode_from_db():
-    """اگر BOT_MODE ست نشده، حالت ذخیره‌شده در Postgres را برگردان."""
-    url = (
-        os.getenv("DATABASE_URL")
-        or os.getenv("DATABASE_PUBLIC_URL")
-        or os.getenv("POSTGRES_URL")
-        or ""
-    )
-    if not url:
-        return None
-    try:
-        import psycopg2
-        conn = psycopg2.connect(url)
-        try:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT v FROM kv WHERE ns=%s AND k=%s",
-                    ("config", "bot_config"),
-                )
-                row = cur.fetchone()
-        finally:
-            conn.close()
-        if not row:
-            return None
-        raw = row[0]
-        if isinstance(raw, str):
-            raw = json.loads(raw)
-        if isinstance(raw, dict) and raw.get("mode") in ("public", "private"):
-            return raw["mode"]
-    except Exception as exc:
-        print(f"[!] mode from DB: {type(exc).__name__}: {exc}")
-    return None
-
-
 def build_bot_config() -> dict:
     existing = {}
     if BOT_CFG_PATH.exists():
@@ -75,19 +41,13 @@ def build_bot_config() -> dict:
             return existing[key]
         return default
 
-    env_mode = (os.getenv("BOT_MODE") or "").strip().lower()
-    if env_mode in ("public", "private"):
-        mode = env_mode
-    else:
-        mode = _mode_from_db() or (existing.get("mode") if existing.get("mode") in ("public", "private") else None) or "private"
-
     return {
         "bot_token": pick("bot_token", "BOT_TOKEN", "TELEGRAM_BOT_TOKEN", default="YOUR_BOT_TOKEN_HERE"),
         "admin_id": pick("admin_id", "ADMIN_ID", cast=int, default=0),
         "bot_api_id": pick("bot_api_id", "API_ID", "BOT_API_ID", "TG_API_ID", cast=int, default=0),
         "bot_api_hash": pick("bot_api_hash", "API_HASH", "BOT_API_HASH", "TG_API_HASH", default=""),
         "card_number": "5892101760002549",
-        "mode": mode,
+        "mode": pick("mode", "BOT_MODE", default="private"),
         "public_type": pick("public_type", "PUBLIC_TYPE", default="free"),
         "subscription": existing.get("subscription") or {
             "price_toman": int(os.getenv("SUB_PRICE", "50000") or 50000),
@@ -153,7 +113,7 @@ def main():
     else:
         print("[!] DATABASE_URL نیست — SQLite محلی")
 
-    print("[+] bot_config OK · multi_session=1 · api_id=", conf.get("api_id"), "· mode=", cfg.get("mode"))
+    print("[+] bot_config OK · multi_session=1 · api_id=", conf.get("api_id"))
     print(f"[+] PORT={os.getenv('PORT')} PANEL_URL={os.getenv('PANEL_URL', '')}")
 
     import runpy

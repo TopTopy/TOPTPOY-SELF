@@ -31,15 +31,6 @@ from modules.joinqueue import is_join_command, handle_command as join_handle_com
 from modules.autodelete import attach as attach_autodelete, is_autodelete_command, handle_command as autodelete_handle_command
 from modules.fun_edit import attach as attach_fun_edit, is_fun_edit_command, handle_command as fun_edit_handle_command
 from modules.backup import is_backup_command, handle_command as backup_handle_command
-from modules.ai_chat import is_ai_command, handle_command as ai_handle_command
-from modules.info_tools import is_info_tools_command, handle_command as info_tools_handle_command
-from modules.auto_text import is_auto_text_command, handle_command as auto_text_handle_command, attach as attach_auto_text
-from modules.banner_comment import is_banner_command, handle_command as banner_handle_command, attach as attach_banner
-from modules.enemy_curse import is_enemy_curse_command, handle_command as enemy_curse_handle_command
-from modules.settings_backup import is_settings_backup_command, handle_command as settings_backup_handle_command
-from modules.selff.bridge import attach_selff
-from modules.help_panel import is_help_command, handle_help_command
-
 
 # configuration filenames
 CONFIG_FILE = "config.json"
@@ -50,11 +41,14 @@ EXAMPLE_CONFIG_FILE = "config.example.json"
 # 🆕 دیکشنری ترجمه دستورات فارسی به انگلیسی
 # ═══════════════════════════════════════════════════════════════════════════
 PERSIAN_COMMANDS = {
+    # میو
     ".میو خودکار روشن": "/automeow instant",
     ".میو خودکار خاموش": "/automeow off",
     ".میو زمان‌دار": "/automeow schedule 30",
     ".میو روشن": "/automeow instant",
     ".میو خاموش": "/automeow off",
+
+    # ماهی
     ".ماهی خودکار روشن": "/autofish sell instant",
     ".ماهی خودکار خاموش": "/autofish off",
     ".ماهی فروش": "/autofish sell instant",
@@ -63,55 +57,36 @@ PERSIAN_COMMANDS = {
     ".ماهی فروش زمان‌دار": "/autofish sell schedule",
     ".ماهی پیشی زمان‌دار": "/autofish feed schedule",
     ".ماهی یخچال زمان‌دار": "/autofish fridge schedule",
+
+    # نجات
     ".نجات پیشی روشن": "/autocatch on",
     ".نجات پیشی خاموش": "/autocatch off",
     ".نجات روشن": "/autocatch on",
     ".نجات خاموش": "/autocatch off",
+
+    # یخچال
     ".یخچال خودکار روشن": "/autofridge sell instant",
     ".یخچال خودکار خاموش": "/autofridge off",
     ".یخچال روشن": "/autofridge sell instant",
     ".یخچال خاموش": "/autofridge off",
     ".یخچال فروش": "/autofridge sell instant",
     ".یخچال پیشی": "/autofridge feed instant",
+
+    # حالت مخفی
     ".حالت مخفی": "/show off",
     ".مخفی": "/show off",
     ".نمایش": "/show on",
+
+    # زمان‌بندی
     ".زمان‌بندی": "/sched",
+
+    # میانبر
     ".میانبر": "/alias",
+
+    # وضعیت و راهنما
     ".وضعیت": "/status",
     ".راهنما": "/help",
     ".کمک": "/help",
-    "میو خودکار روشن": "/automeow instant",
-    "میو خودکار خاموش": "/automeow off",
-    "میو زمان‌دار": "/automeow schedule 30",
-    "میو روشن": "/automeow instant",
-    "میو خاموش": "/automeow off",
-    "ماهی خودکار روشن": "/autofish sell instant",
-    "ماهی خودکار خاموش": "/autofish off",
-    "ماهی فروش": "/autofish sell instant",
-    "ماهی پیشی": "/autofish feed instant",
-    "ماهی یخچال": "/autofish fridge instant",
-    "ماهی فروش زمان‌دار": "/autofish sell schedule",
-    "ماهی پیشی زمان‌دار": "/autofish feed schedule",
-    "ماهی یخچال زمان‌دار": "/autofish fridge schedule",
-    "نجات پیشی روشن": "/autocatch on",
-    "نجات پیشی خاموش": "/autocatch off",
-    "نجات روشن": "/autocatch on",
-    "نجات خاموش": "/autocatch off",
-    "یخچال خودکار روشن": "/autofridge sell instant",
-    "یخچال خودکار خاموش": "/autofridge off",
-    "یخچال روشن": "/autofridge sell instant",
-    "یخچال خاموش": "/autofridge off",
-    "یخچال فروش": "/autofridge sell instant",
-    "یخچال پیشی": "/autofridge feed instant",
-    "حالت مخفی": "/show off",
-    "مخفی": "/show off",
-    "نمایش": "/show on",
-    "زمان‌بندی": "/sched",
-    "میانبر": "/alias",
-    "وضعیت": "/status",
-    "راهنما": "/help",
-    "کمک": "/help",
 }
 
 
@@ -395,7 +370,7 @@ async def main():
     async def _sched_h(ev):
         await sched_command(ev)
 
-    @client.on(events.NewMessage(pattern=r'^\.?سلف(?:\s+.*)?$', outgoing=True))
+    @client.on(events.NewMessage(pattern=r'^\.سلف(?:\s+.*)?$', outgoing=True))
     async def _self_repeat_h(ev):
         await handle_self_repeat_command(ev)
 
@@ -443,7 +418,7 @@ async def main():
     # 🆕 پنل شیشه‌ای
     # ═══════════════════════════════════════════════════════════════════════
 
-    @client.on(events.NewMessage(pattern=r'^\.?پنل(?:\s+.*)?$', outgoing=True))
+    @client.on(events.NewMessage(pattern=r'^\.پنل(?:\s+.*)?$', outgoing=True))
     async def force_panel(ev):
         """پنل متنی تک‌سشن؛ بدون نیاز به ربات واسط یا Inline Mode."""
         try:
@@ -455,22 +430,16 @@ async def main():
     # 🆕 دستورات فارسی
     # ═══════════════════════════════════════════════════════════════════════
 
-    @client.on(events.NewMessage(outgoing=True))
+    @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
     async def persian_command_handler(ev):
-        raw_text = (ev.raw_text or "").strip()
-        if not raw_text:
+        raw_text = ev.raw_text.strip()
+
+        # .پنل قبلاً هندل شده
+        if raw_text == ".پنل":
             return
 
-        # پنل قبلاً هندل شده
-        if raw_text in (".پنل", "پنل") or raw_text.startswith(".پنل ") or raw_text.startswith("پنل "):
-            return
-
-        # با نقطه و بدون نقطه
+        # ترجمه کن
         english_command = PERSIAN_COMMANDS.get(raw_text)
-        if english_command is None and not raw_text.startswith("."):
-            english_command = PERSIAN_COMMANDS.get("." + raw_text)
-        if english_command is None and raw_text.startswith("."):
-            english_command = PERSIAN_COMMANDS.get(raw_text[1:])
 
         if english_command:
             try:
@@ -499,34 +468,13 @@ async def main():
     attach_join(client, client.uid)
     attach_autodelete(client, client.uid)
     attach_fun_edit(client, client.uid)
-    attach_selff(client, client.uid)
-    try:
-        import os as _os
-        from multisession import PANEL_BOT_USERNAME as _PBU
-        client.help_bot_username = (
-            _PBU
-            or _os.environ.get("BOT_USERNAME")
-            or _os.environ.get("PANEL_BOT_USERNAME")
-            or (load_bot_config().get("bot_username") if "load_bot_config" in dir() else None)
-        )
-        if client.help_bot_username:
-            client.help_bot_username = str(client.help_bot_username).lstrip("@")
-    except Exception:
-        import os as _os
-        client.help_bot_username = (_os.environ.get("BOT_USERNAME") or "").lstrip("@")
     from modules.shoptools import attach as attach_shop
     attach_shop(client, client.uid)
 
-    @client.on(events.NewMessage(outgoing=True))
+    @client.on(events.NewMessage(pattern=r'^\.', outgoing=True))
     async def _extras_command_h(ev):
-        """دستورات ماژول‌ها؛ با نقطه و بدون نقطه هر دو کار می‌کنند."""
         text = (ev.raw_text or "").strip()
-        if not text:
-            return
-        # نرمال‌سازی: ماژول‌ها هنوز با پیشوند "." چک می‌کنند
-        check_text = text if text.startswith(".") else ("." + text)
         handlers = [
-            (is_help_command, handle_help_command, "help_panel"),
             (is_textmode_command, textmode_handle_command, "textmode"),
             (is_tabchi_command, tabchi_handle_command, "tabchi"),
             (is_guard_command, guard_handle_command, "guard"),
@@ -540,22 +488,32 @@ async def main():
             (is_autodelete_command, autodelete_handle_command, "autodelete"),
             (is_fun_edit_command, fun_edit_handle_command, "fun_edit"),
             (is_backup_command, backup_handle_command, "backup"),
-            (is_ai_command, ai_handle_command, "ai"),
-            (is_info_tools_command, info_tools_handle_command, "info_tools"),
-            (is_auto_text_command, auto_text_handle_command, "auto_text"),
-            (is_banner_command, banner_handle_command, "banner"),
-            (is_enemy_curse_command, enemy_curse_handle_command, "enemy_curse"),
-            (is_settings_backup_command, settings_backup_handle_command, "settings_backup"),
             (is_extras_command, extras_handle_command, "extras"),
         ]
         for check, handler, name in handlers:
-            if check(check_text) or check(text):
+            if check(text):
                 try:
-                    # به هندلر نسخه با نقطه بده تا منطق داخلی ماژول‌ها نشکنه
-                    await handler(ev, client, client.uid, check_text if check(check_text) else text)
+                    await handler(ev, client, client.uid, text)
                 except Exception as e:
                     print(f"[!] {name} command error: {type(e).__name__}: {e}")
                 return
+
+
+    @client.on(events.NewMessage(outgoing=True))
+    async def _shop_nodot_h(ev):
+        """دستورات فروشگاهی بدون نقطه: ولت / گیفت / دیجی"""
+        text = (ev.raw_text or "").strip()
+        if not text or text.startswith("."):
+            return
+        try:
+            from modules.shoptools import is_shop_command, handle_command as shop_handle_command
+        except Exception:
+            return
+        if is_shop_command(text):
+            try:
+                await shop_handle_command(ev, client, client.uid, text)
+            except Exception as e:
+                print(f"[!] shop nodot error: {type(e).__name__}: {e}")
 
     print("[+] Persian commands & panel loaded.")
 

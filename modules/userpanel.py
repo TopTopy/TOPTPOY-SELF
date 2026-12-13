@@ -121,29 +121,24 @@ def register_user_panel(bot, get_client, can_access):
         try:
             owner = ev.sender_id
             client = get_client(owner)
+            if not client or not can_access(owner):
+                await ev.answer([], cache_time=0, private=True, switch_pm="🔐 اول توی ربات وارد حسابت شو", switch_pm_param="start")
+                return
             q = (ev.text or "").strip()
-            if q.strip().lower() in ("help", "راهنما", "helpmenu", "hm", "guide"):
-                return
-            # سشن زنده یعنی کاربر لاگین است؛ حالت private فایل نباید پنل را ببندد
-            if not client:
-                await ev.answer([], cache_time=0, private=True,
-                                switch_pm="اول وارد حساب شو", switch_pm_param="start")
-                print(f"[!] inline panel: no live client for {owner}")
-                return
-            try:
-                ctx = int(q)
-            except ValueError:
-                ctx = 0
+            try: ctx = int(q)
+            except ValueError: ctx = 0
             from modules import ltmpanel
+            await ltmpanel.prefetch(client, getattr(client, "uid", owner))
             text, kb = ltmpanel.build_main(owner, getattr(client, "uid", owner), ctx)
-            result = ev.builder.article(
-                title="پنل سلف",
-                description="مدیریت سلف",
-                text=text,
-                buttons=kb,
-                link_preview=False,
-            )
-            await ev.answer([result], cache_time=0, private=True)
+            from modules.anime_media import media_for_send
+            # اگر فایل GIF قبلاً توسط ربات آپلود شده، از ارجاع تلگرام استفاده کن؛
+            # در غیر این صورت فایل محلی فقط برای اولین بار آپلود می‌شود.
+            media = await media_for_send("welcome")
+            result = await ltmpanel.make_result(ev, text, kb, media=media)
+            try:
+                await ev.answer([result], cache_time=0, private=True)
+            except Exception as e:
+                print(f"[!] [USERPANEL] inline answer error: {e}")
         except Exception as e:
             print(f"[!] [USERPANEL] inline handler error: {type(e).__name__}: {e}")
 
@@ -181,15 +176,6 @@ def register_user_panel(bot, get_client, can_access):
                 if toast is None: await ev.answer()
                 else: await ev.answer(toast, alert=alert)
 
-            if cmd == "hp":
-                from modules.help_panel import _kb_for
-                text, kb = _kb_for(owner, "h")
-                try:
-                    await ev.edit(text, buttons=kb, link_preview=False)
-                except Exception as exc:
-                    if "not modified" not in str(exc).lower():
-                        print(f"[!] help from panel: {exc}")
-                return await ev.answer()
             if cmd == "sm":
                 text, kb = ltmpanel.build_self_manager_menu(owner, uid, ctx, page=1)
                 return await show(text, kb)

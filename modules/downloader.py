@@ -10,7 +10,7 @@ from telethon import events
 from telethon.tl.functions.stories import GetPeerStoriesRequest
 from telethon.tl import types as tltypes
 
-COMMANDS = (".دانلود", "دانلود", ".dl", "dl", ".استوری", "استوری", ".gmedia", "gmedia", ".gvideo", "gvideo", ".gmusic", "gmusic", ".searchmusic", "searchmusic", ".gfile", "gfile")
+COMMANDS = (".دانلود", ".dl", ".استوری")
 
 _URL_RE = re.compile(r"https?://[^\s<>\"']+", re.I)
 _YT_RE = re.compile(r"(youtube\.com|youtu\.be|instagram\.com)", re.I)
@@ -20,8 +20,6 @@ def is_downloader_command(text: str) -> bool:
     t = (text or "").replace("\u200c", "").strip()
     for p in COMMANDS:
         if t == p or t.startswith(p + " "):
-            return True
-        if p.startswith(".") and (t == p[1:] or t.startswith(p[1:] + " ")):
             return True
     return False
 
@@ -161,46 +159,11 @@ async def _download_story(client, event, username: str | None):
 
 async def handle_command(event, client, uid: int, text: str):
     t = (text or "").replace("\u200c", "").strip()
-    if not t.startswith("."):
-        t = "." + t
     parts = t.split(None, 1)
-    cmd = parts[0].lower()
+    cmd = parts[0]
     arg = parts[1].strip() if len(parts) > 1 else ""
 
-
-    if cmd in (".gmusic", ".searchmusic"):
-        q = arg
-        if not q and event.is_reply:
-            r = await event.get_reply_message()
-            q = (r.raw_text or "").strip() if r else ""
-        if not q:
-            await event.respond("❌ نام آهنگ یا لینک. مثال: gmusic shape of you")
-            return
-        url = _URL_RE.search(q).group(0) if _URL_RE.search(q) else f"ytsearch1:{q}"
-        status = await event.respond("🎵 دانلود موزیک...")
-        outtmpl = os.path.join(tempfile.gettempdir(), "meowace_music_%(id)s.%(ext)s")
-        try:
-            proc = await asyncio.create_subprocess_exec(
-                "yt-dlp", "-x", "--audio-format", "mp3", "--no-playlist", "-o", outtmpl, url,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
-            _, err = await proc.communicate()
-            if proc.returncode != 0:
-                await status.edit(f"❌ yt-dlp: `{(err or b'').decode()[:400]}`"); return
-            import glob
-            files = sorted(glob.glob(os.path.join(tempfile.gettempdir(), "meowace_music_*")), key=os.path.getmtime, reverse=True)
-            if not files:
-                await status.edit("❌ فایل ساخته نشد"); return
-            await client.send_file(event.chat_id, files[0], caption=f"🎵 {q[:80]}")
-            try: os.remove(files[0])
-            except OSError: pass
-            await status.delete()
-        except FileNotFoundError:
-            await status.edit("❌ yt-dlp نصب نیست")
-        except Exception as e:
-            await status.edit(f"❌ {e}")
-        return
-
-    if cmd in (".استوری",):
+    if cmd == ".استوری":
         await _download_story(client, event, arg or None)
         return
 
