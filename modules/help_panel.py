@@ -17,49 +17,49 @@ SEP = "\n────────────────\n"
 P = ""  # دستورها بدون نقطه هم کار می‌کنند
 
 TREE = [
-    ("🎮 بازی میو", "🎮", [
-        ("میو", "🐱 AutoMeow\n» automeow instant | schedule [1-90] | off\n» میو روشن | میو خاموش | میو زمان‌دار"),
-        ("ماهی", "🐟 AutoFish\n» autofish sell|feed|fridge instant|schedule\n» ماهی فروش | ماهی پیشی | ماهی یخچال"),
-        ("یخچال", "🧊 AutoFridge\n» autofridge sell|feed instant|schedule\n» یخچال روشن | یخچال خاموش"),
-        ("نجات", "🐈 AutoCatch\n» autocatch on|off\n» نجات روشن | نجات خاموش"),
-        ("خفاش", "🦇 AutoBat\n» autobat on|off\n» /autobat delay 2"),
+    ("بازی میو", "", [
+        ("میو", "AutoMeow\n» automeow instant | schedule [1-90] | off\n» میو روشن | میو خاموش | میو زمان‌دار"),
+        ("ماهی", "AutoFish\n» autofish sell|feed|fridge instant|schedule\n» ماهی فروش | ماهی پیشی | ماهی یخچال"),
+        ("یخچال", "AutoFridge\n» autofridge sell|feed instant|schedule\n» یخچال روشن | یخچال خاموش"),
+        ("نجات", "AutoCatch\n» autocatch on|off\n» نجات روشن | نجات خاموش"),
+        ("خفاش", "AutoBat\n» autobat on|off\n» /autobat delay 2"),
     ]),
-    ("🤖 هوش و دانلود", "🤖", [
-        ("هوش مصنوعی", "🧠 GPT\n» gpt متن — تک‌پاسخ\n» mygpt متن — گفتگوی پیوسته\n» badgpt / mybadgpt — لحن تند\n» پاک gpt\nنیاز: AI_API_KEY در ENV"),
-        ("دانلود", "⬇️\n» دانلود لینک | dl لینک\n» gmedia لینک | gvideo لینک\n» gmusic نام یا لینک | searchmusic نام\n» استوری @user"),
+    ("هوش و دانلود", "", [
+        ("هوش مصنوعی", "GPT\n» gpt متن — تک‌پاسخ\n» mygpt متن — گفتگوی پیوسته\n» badgpt / mybadgpt — لحن تند\n» پاک gpt\nنیاز: AI_API_KEY در ENV"),
+        ("دانلود", "» دانلود لینک | dl لینک\n» gmedia لینک | gvideo لینک\n» gmusic نام یا لینک | searchmusic نام\n» استوری @user"),
     ]),
-    ("🧰 ابزار اطلاعات", "🧰", [
-        ("IP و شبکه", "🌐 getip 8.8.8.8\n» آیپی ..."),
-        ("ارز و کریپتو", "💱 نرخ | نرخ ارز USD\n» کریپتو bitcoin\n» checkwallet آدرس"),
-        ("ترب و تبدیل", "🛒 سرچ ترب نام کالا\n» فینگیلیش متن\n» ununix 1700000000\n» tounix 2025-01-01 12:30"),
-        ("لیست چت", "💬 mychats [تعداد]\n» لیست چت"),
+    ("ابزار اطلاعات", "", [
+        ("IP و شبکه", "getip 8.8.8.8\n» آیپی ..."),
+        ("ارز و کریپتو", "نرخ | نرخ ارز USD\n» کریپتو bitcoin\n» checkwallet آدرس"),
+        ("ترب و تبدیل", "سرچ ترب نام کالا\n» فینگیلیش متن\n» ununix 1700000000\n» tounix 2025-01-01 12:30"),
+        ("لیست چت", "mychats [تعداد]\n» لیست چت"),
     ]),
-    ("✍️ متن و ظاهر", "✍️", [
+    ("متن و ظاهر", "", [
         ("امضا", "امضا روشن | خاموش\nامضا تنظیم متن امضا"),
         ("هشتگ", "هشتگ روشن | خاموش\nهشتگ تنظیم #تگ1 #تگ2"),
         ("نقل قول", "نقل قول روشن | خاموش\n(روی ریپلای‌های خروجی)"),
         ("ترجمه", "ترجمه خودکار en\nترجمه خودکار fa\nترجمه خودکار خاموش"),
         ("حالت متن", "حالت بولد | ایتالیک | ...\nحالت خاموش\nبولد متن"),
     ]),
-    ("📢 بنر و کامنت", "📢", [
+    ("بنر و کامنت", "", [
         ("بنر", "بنر روشن | خاموش\nبنر افزودن متن\nبنر چت — افزودن همین چت\nبنر لیست | بنر حذف 1\nزمان بنر 20 40"),
         ("کامنت", "کامنت روشن | خاموش\nکامنت افزودن متن\nکامنت کانال — ثبت همین کانال\nکامنت لیست"),
     ]),
-    ("🛡 امنیت و دشمن", "🛡", [
+    ("امنیت و دشمن", "", [
         ("دشمن و دوست", "از پنل extras:\n» دشمن / دوست (ریپلای یا آیدی)\n» فحش روشن | خاموش | افزودن | هر 3\nفایل اختیاری: data/fosh.txt"),
         ("قفل پیوی", "قفلپیوی روشن | خاموش"),
         ("آنتی‌لاگین", "آنتیلاگین روشن | خاموش"),
         ("فیلتر کلمات", "فیلتر ..."),
         ("ضد حذف / ویرایش", "ضدحذف | ضدویرایش"),
     ]),
-    ("⚙️ خودکار و پیوی", "⚙️", [
+    ("خودکار و پیوی", "", [
         ("منشی", "منشی روشن | خاموش\nتنظیم متن منشی از پنل"),
         ("پاسخ خودکار", "پاسخ ..."),
         ("خوش‌آمد", "خوشامد — افزودن گروه از پنل"),
         ("آنلاین", "آنلاین روشن | خاموش"),
         ("تکرار پیام", "سلف 10 متن\nسلف خاموش"),
     ]),
-    ("📦 بکاپ و وضعیت", "📦", [
+    ("بکاپ و وضعیت", "", [
         ("بکاپ تنظیمات", "بکاپ تنظیمات\nبازیابی تنظیمات (ریپلای روی zip)"),
         ("وضعیت", "status | وضعیت | help"),
         ("پنل", "پنل — پنل مدیریت سلف\n.پنل 1..4 در تک‌سشن متنی"),
@@ -81,7 +81,7 @@ def _path_parts(path: str):
 
 def home_text() -> str:
     return (
-        "📖 **راهنمای SelfSazNuLlBot**\n\n"
+        "**راهنمای SelfSazNuLlBot**\n\n"
         "یک بخش را انتخاب کن. همهٔ دستورها **بدون نقطه** هم کار می‌کنند.\n"
         "مثال: `gpt سلام` · `بنر روشن` · `پنل`"
     )
@@ -89,7 +89,8 @@ def home_text() -> str:
 
 def section_text(si: int) -> str:
     name, ic, items = TREE[si]
-    lines = [f"{ic} **راهنمای {name}**", "", "یک مورد را انتخاب کن:"]
+    title = f"{ic} {name}".strip() if ic else name
+    lines = [f"**راهنمای {title}**", "", "یک مورد را انتخاب کن:"]
     for i, (n, _) in enumerate(items, 1):
         lines.append(f"{i}. {n}")
     return "\n".join(lines)
@@ -98,7 +99,8 @@ def section_text(si: int) -> str:
 def item_text(si: int, ii: int) -> str:
     name, ic, items = TREE[si]
     title, body = items[ii]
-    return f"{ic} **{name} › {title}**\n\n{body}"
+    head = f"{ic} {name}".strip() if ic else name
+    return f"**{head} › {title}**\n\n{body}"
 
 
 def build_view(path: str = "0"):
@@ -108,7 +110,7 @@ def build_view(path: str = "0"):
         rows = []
         pair = []
         for i, (name, ic, _) in enumerate(TREE):
-            pair.append(Button.inline(f"{ic} {name}", f"hlp:{i}".encode()))
+            pair.append(Button.inline((f"{ic} {name}".strip() if ic else name), f"hlp:{i}".encode()))
             if len(pair) == 2:
                 rows.append(pair); pair = []
         if pair:
@@ -183,7 +185,7 @@ def register_help_panel(bot, get_client=None, can_access=None):
                 return
             text, kb = _kb_for(owner, "0")
             result = await ev.builder.article(
-                title="📖 راهنمای سلف",
+                title="راهنمای سلف",
                 description="منوی راهنمای اینلاین SelfSazNuLlBot",
                 text=text,
                 buttons=kb,
@@ -206,7 +208,7 @@ def register_help_panel(bot, get_client=None, can_access=None):
                 return await ev.answer("❌ این پنل مال شما نیست.", alert=True)
             if path == "x":
                 try:
-                    await ev.edit("❌ راهنما بسته شد.", buttons=None)
+                    await ev.edit("راهنما بسته شد.", buttons=None)
                 except Exception:
                     pass
                 return await ev.answer()
@@ -243,7 +245,7 @@ async def open_help_via_inline(client, event, bot_username: str | None):
     # text-only fallback (no buttons without bot)
     lines = [text, "", "بخش‌ها:"]
     for i, (name, ic, _) in enumerate(TREE, 1):
-        lines.append(f"{i}. {ic} {name}")
+        lines.append(f"{i}. {(f"{ic} {name}").strip() if ic else name}")
     lines.append("\nجزئیات: `راهنما نام‌بخش` یا از ربات پنل اینلاین استفاده کن.")
     try:
         await event.edit("\n".join(lines))
