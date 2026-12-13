@@ -6,20 +6,29 @@
 3. یک سرویس ساخته می‌شود (همین یک سرویس کافی است)
 
 
-## سشن پایدار در PostgreSQL (پیشنهادی)
+## سشن پایدار در PostgreSQL (لایه اصلی مثل Onyx)
 
-از این نسخه، سشن تلگرام هر کاربر به‌صورت **StringSession رمزنگاری‌شده** در PostgreSQL
-(جدول `kv` با namespace=`sessions`) ذخیره می‌شود.
+با `DATABASE_URL`، بعد از هر دیپلوی سشن‌ها و تنظیمات سلف از دیتابیس برمی‌گردند:
 
-- با هر لاگین/استارت موفق، سشن در DB نوشته می‌شود.
-- بعد از دیپلوی جدید، سلف‌ها از روی DB دوباره بالا می‌آیند — حتی بدون Volume برای `/app/sessions`.
-- متغیر لازم: `DATABASE_URL` (یا `DATABASE_PUBLIC_URL` / `POSTGRES_URL`).
-- برای رمزنگاری قوی‌تر می‌توانی `HOST_KEY` ثابت هم ست کنی تا بین دیپلوی‌ها یکسان بماند.
+| چه چیزی | کجا ذخیره می‌شود |
+|--------|------------------|
+| `session_string` | جدول `users` (ستون session_string) |
+| تنظیمات ماژول‌ها | جدول `users.settings` (JSONB) + namespace settings |
+| لیست کاربران / وایت‌لیست | `bot_data` در PG |
+| بکاپ kv قدیمی | namespace `sessions` |
 
-Volume برای sessions دیگر اجباری نیست، ولی برای کش لوکال و فایل‌های settings هنوز مفید است.
+جریان بعد از دیپلوی:
+1. اتصال به Postgres (`cluster_db`)
+2. `list_users()` → همه `session_string` + `settings`
+3. SPEED BOOT موازی → `start_user_client` برای هر سلف فعال
+4. تنظیمات از `users.settings` / فایل‌های settings دوباره لود می‌شوند
 
-## ۲) Volume (اختیاری‌تر با Postgres)
-بدون Volume بعد از هر دیپلوی سشن‌ها پاک می‌شوند.
+- متغیر لازم: `DATABASE_URL` (یا `DATABASE_PUBLIC_URL` / `POSTGRES_URL`)
+- Volume برای sessions دیگر اجباری نیست؛ برای کش لوکال هنوز مفید است.
+
+## ۲) Volume (اختیاری وقتی Postgres فعال است)
+اگر `DATABASE_URL` ست باشد سشن‌ها از DB برمی‌گردند؛ Volume فقط برای کش و لاگ مفید است.
+بدون Postgres، بدون Volume بعد از هر دیپلوی سشن‌های فایلی پاک می‌شوند.
 
 - روی سرویس → **Settings → Volumes** → **Add Volume**
 - Mount path: `/app/data`

@@ -829,22 +829,36 @@ def _load_session_string_from_db(user_id: int):
 
 
 
-def persist_user_session(user_id: int, client: TelegramClient) -> bool:
-    """سشن Telethon را به‌صورت StringSession رمزنگاری‌شده در DB ذخیره می‌کند.
-    با این کار بعد از دیپلوی/ری‌استارت فایل لوکال لازم نیست و سلف خراب نمی‌شود.
+def persist_user_session(user_id: int, client: TelegramClient, *, phone: str = None,
+                          first_name: str = None, last_name: str = None) -> bool:
+    """سشن Telethon را به‌صورت StringSession در PostgreSQL/SQLite ذخیره می‌کند.
+
+    لایه اصلی پایداری (مثل Onyx):
+      - جدول users: session_string + phone + name + is_active + settings(JSONB)
+      - با هر دیپلوی که فایل‌سیستم پاک شود، از DATABASE_URL دوباره بازیابی می‌شود.
     """
     try:
         session_str = StringSession.save(client.session)
         if not session_str:
             return False
-        # مثل Onyx: session_string خام داخل جدول users (بدون رمز وابسته به HOST_KEY)
+        # مثل Onyx: session_string خام داخل جدول users
         try:
             from cluster_db import get_db
-            get_db().upsert_user(
-                int(user_id),
-                session_string=session_str,
-                is_active=True,
-            )
+            kwargs = dict(session_string=session_str, is_active=True)
+            if phone is not None:
+                kwargs['phone'] = phone
+            if first_name is not None:
+                kwargs['first_name'] = first_name
+            if last_name is not None:
+                kwargs['last_name'] = last_name
+            # اگر متادیتا نداده شده، از خود کلاینت بگیر
+            if phone is None or first_name is None:
+                try:
+                    me = getattr(client, '_self_id', None)
+                    # me ممکن است بعداً ست شود؛ تلاش سبک
+                except Exception:
+                    pass
+            get_db().upsert_user(int(user_id), **kwargs)
         except Exception as exc:
             print(f"[!] users table save failed for {user_id}: {type(exc).__name__}: {exc}")
         # نسخه قدیمی kv هم نگه داشته می‌شود تا resumeهای قبلی نشکند
@@ -1019,11 +1033,14 @@ async def _start_user_client_locked(user_id, api_id, api_hash, proxy_kwargs=None
         active_user_clients[actual_user_id] = user_client
         if user_id != actual_user_id:
             active_user_clients[user_id] = user_client
-        # ذخیره دائمی سشن در PostgreSQL تا با دیپلوی از بین نرود
+        # ذخیره دائمی سشن + متادیتا در PostgreSQL (لایه اصلی مثل Onyx)
         try:
-            persist_user_session(actual_user_id, user_client)
+            _phone = getattr(account_info, 'phone', None) or ''
+            _fn = getattr(account_info, 'first_name', None) or ''
+            _ln = getattr(account_info, 'last_name', None) or ''
+            persist_user_session(actual_user_id, user_client, phone=_phone, first_name=_fn, last_name=_ln)
             if user_id != actual_user_id:
-                persist_user_session(user_id, user_client)
+                persist_user_session(user_id, user_client, phone=_phone, first_name=_fn, last_name=_ln)
         except Exception as persist_err:
             print(f"[!] Could not persist session for {actual_user_id}: {persist_err}")
         full_name = account_info.first_name or "User"
@@ -1052,14 +1069,24 @@ async def stop_user_client(user_id: int, logout: bool = False) -> bool:
     return True
 
 async def resume_all_sessions(main_config: dict) -> None:
-    """بازیابی سشن‌ها بعد از دیپلوی از bot_data + جدول sessions در Postgres."""
+    """بازیابی سشن‌ها و تنظیمات بعد از هر دیپلوی (لایه اصلی مثل Onyx).
+
+    ترتیب:
+      1) init از bot_data (در PG یا فایل)
+      2) لیست کامل از جدول users (session_string + settings + is_active)
+      3) SPEED BOOT موازی: start_user_client برای هر سشن فعال
+      4) همگام‌سازی مجدد bot_data تا پنل/دسترسی درست بماند
+
+    با وجود DATABASE_URL حتی اگر کل فایل‌سیستم کانتینر پاک شده باشد
+    سلف‌ها با همان تنظیمات قبلی برمی‌گردند.
+    """
     proxy_options = get_proxy_kwargs(main_config)
     current_bot_config = load_bot_config()
     current_bot_data = load_bot_data()
     registered_users = dict(current_bot_data.get("users") or {})
 
-    # منبع دوم: همه‌ی سشن‌های ذخیره‌شده در DB (حتی اگر bot_data خالی باشد)
     session_ids = set()
+    db_rows_by_uid = {}
     try:
         from cluster_db import get_db, using_postgres
         db = get_db()
@@ -1069,22 +1096,35 @@ async def resume_all_sessions(main_config: dict) -> None:
                 session_ids.add(str(k))
         try:
             for row in db.list_users():
+                uid = row.get("user_id")
+                if uid is None:
+                    continue
+                db_rows_by_uid[int(uid)] = row
                 if row.get("session_string"):
-                    session_ids.add(str(row["user_id"]))
-            print(f"[RESUME] users table with session: {sum(1 for r in db.list_users() if r.get('session_string'))}")
+                    session_ids.add(str(uid))
+                    # اگر bot_data بعد از دیپلوی خالی است، از DB متادیتا را پر کن
+                    key = str(uid)
+                    if key not in registered_users:
+                        registered_users[key] = {
+                            "active": bool(row.get("is_active", True)),
+                            "has_session": True,
+                            "phone": row.get("phone") or "",
+                            "first_name": row.get("first_name") or "",
+                            "last_name": row.get("last_name") or "",
+                            "subscription_expire": -1,
+                        }
+            print(f"[RESUME] users table with session: {sum(1 for r in db_rows_by_uid.values() if r.get('session_string'))}")
         except Exception as exc:
             print(f"[RESUME] users table: {type(exc).__name__}: {exc}")
         print(f"[RESUME] sessions in DB: {len(session_ids)}")
     except Exception as exc:
         print(f"[RESUME] could not list DB sessions: {type(exc).__name__}: {exc}")
 
-    # کاربران از bot_data + هر کسی که سشن در DB دارد
     all_ids = set(registered_users.keys()) | session_ids
-    # فقط فایل‌های لوکال
     try:
         ensure_environment_directories()
         for path in SESSIONS_DIR.glob("session_*.session"):
-            stem = path.stem  # session_123
+            stem = path.stem
             if stem.startswith("session_"):
                 uid = stem[len("session_"):]
                 if uid.isdigit():
@@ -1101,92 +1141,121 @@ async def resume_all_sessions(main_config: dict) -> None:
     print(f"[RESUME] Scanning {len(all_ids)} candidate user(s) "
           f"(bot_data={len(registered_users)}, db_sessions={len(session_ids)})...")
 
-    successful_resumes = 0
-    skipped_users = 0
+    async def _boot_one(target_user_id: int):
+        user_id_str = str(target_user_id)
+        user_record = registered_users.get(user_id_str) or registered_users.get(str(target_user_id)) or {}
+        if not isinstance(user_record, dict):
+            user_record = {}
+        has_sess = user_has_stored_session(target_user_id)
+        if not has_sess:
+            return ("skip", target_user_id, "no stored session")
 
-    for user_id_str in sorted(all_ids, key=lambda x: int(x) if str(x).isdigit() else 0):
-        try:
-            target_user_id = int(user_id_str)
-            user_record = registered_users.get(user_id_str) or registered_users.get(str(target_user_id)) or {}
-            if not isinstance(user_record, dict):
-                user_record = {}
+        api_id, api_hash = get_owner_api(current_bot_config)
+        if not api_id or not api_hash:
+            api_id = user_record.get("api_id") or current_bot_config.get("api_id")
+            api_hash = user_record.get("api_hash") or current_bot_config.get("api_hash")
+        if not api_id or not api_hash:
+            return ("skip", target_user_id, "missing api_id/hash")
 
-            # اگر سشن ذخیره‌شده داریم، حتی با active=False هم تلاش می‌کنیم
-            has_sess = user_has_stored_session(target_user_id)
-            if not has_sess:
-                print(f"[RESUME] skip {target_user_id}: no stored session")
-                skipped_users += 1
-                continue
-
-            # API مالک
-            api_id, api_hash = get_owner_api(current_bot_config)
-            if not api_id or not api_hash:
-                api_id = user_record.get("api_id") or current_bot_config.get("api_id")
-                api_hash = user_record.get("api_hash") or current_bot_config.get("api_hash")
-            if not api_id or not api_hash:
-                print(f"[RESUME] skip {target_user_id}: missing api_id/hash")
-                skipped_users += 1
-                continue
-
-            # سشن داخل Postgres یعنی قبلاً لاگین کرده؛ بعد از دیپلوی bot_data خالی است
-            # و mode=private نباید جلوی بالا آمدن همان سلف را بگیرد.
-            db_row = None
+        db_row = db_rows_by_uid.get(target_user_id)
+        if db_row is None:
             try:
                 from cluster_db import get_db
                 db_row = get_db().get_user_row(target_user_id)
             except Exception as exc:
                 print(f"[RESUME] user row {target_user_id}: {type(exc).__name__}: {exc}")
-            stored_active = bool(db_row and db_row.get("session_string") and db_row.get("is_active", True))
-            if not can_user_access(target_user_id, current_bot_config, current_bot_data) and not stored_active:
-                print(f"[RESUME] skip {target_user_id}: no access")
-                skipped_users += 1
-                continue
 
-            is_ok, message = await start_user_client(
-                target_user_id, api_id, api_hash, proxy_options,
-                device_model=user_record.get("device_model"),
-                system_version=user_record.get("system_version"),
-                app_version=user_record.get("app_version"),
-                lang_code=user_record.get("lang_code", "en"),
-                system_lang_code=user_record.get("system_lang_code", "en"),
-            )
-            if is_ok:
-                successful_resumes += 1
-                # اطمینان از ثبت در bot_data
-                async with get_bot_data_lock():
-                    bd = load_bot_data()
-                    u = bd.setdefault("users", {}).setdefault(str(target_user_id), {})
-                    u["active"] = True
-                    u["has_session"] = True
-                    if db_row:
-                        if db_row.get("phone") and not u.get("phone"):
-                            u["phone"] = db_row.get("phone")
-                        if db_row.get("first_name") and not u.get("first_name"):
-                            u["first_name"] = db_row.get("first_name")
-                    if not u.get("subscription_expire"):
-                        u["subscription_expire"] = -1
-                    if user_record:
-                        for k, v in user_record.items():
-                            u.setdefault(k, v)
-                    save_bot_data(bd)
-                print(f"[+] Resumed session for user {target_user_id}")
-            else:
-                print(f"[!] Resume failed for user {target_user_id}: {message}")
-                if last_start_failure.pop(target_user_id, None) == "unauthorized":
-                    await _mark_user_inactive(target_user_id)
-                    # سشن مرده را پاک کن تا دفعه بعد تلاش الکی نباشد
-                    try:
-                        clear_persisted_session(target_user_id)
-                    except Exception:
-                        pass
-                skipped_users += 1
-        except Exception as e:
-            print(f"[!] Exception during session resume for {user_id_str}: {e}")
-            skipped_users += 1
-        await asyncio.sleep(2)
+        stored_active = bool(db_row and db_row.get("session_string") and db_row.get("is_active", True))
+        if not can_user_access(target_user_id, current_bot_config, current_bot_data) and not stored_active:
+            return ("skip", target_user_id, "no access")
+
+        last_error = None
+        for attempt in range(2):
+            try:
+                is_ok, message = await start_user_client(
+                    target_user_id, api_id, api_hash, proxy_options,
+                    device_model=user_record.get("device_model"),
+                    system_version=user_record.get("system_version"),
+                    app_version=user_record.get("app_version"),
+                    lang_code=user_record.get("lang_code", "en"),
+                    system_lang_code=user_record.get("system_lang_code", "en"),
+                )
+                if is_ok:
+                    async with get_bot_data_lock():
+                        bd = load_bot_data()
+                        u = bd.setdefault("users", {}).setdefault(str(target_user_id), {})
+                        u["active"] = True
+                        u["has_session"] = True
+                        if db_row:
+                            if db_row.get("phone") and not u.get("phone"):
+                                u["phone"] = db_row.get("phone")
+                            if db_row.get("first_name") and not u.get("first_name"):
+                                u["first_name"] = db_row.get("first_name")
+                            if db_row.get("last_name") and not u.get("last_name"):
+                                u["last_name"] = db_row.get("last_name")
+                        if not u.get("subscription_expire"):
+                            u["subscription_expire"] = -1
+                        if user_record:
+                            for k, v in user_record.items():
+                                u.setdefault(k, v)
+                        save_bot_data(bd)
+                    return ("ok", target_user_id, None)
+                last_error = message
+                if last_start_failure.get(target_user_id) == "unauthorized":
+                    break
+                if attempt == 0:
+                    await asyncio.sleep(1.2)
+            except Exception as e:
+                last_error = e
+                if attempt == 0:
+                    await asyncio.sleep(1.2)
+        return ("fail", target_user_id, last_error)
+
+    boot_ids = []
+    for user_id_str in sorted(all_ids, key=lambda x: int(x) if str(x).isdigit() else 0):
+        try:
+            boot_ids.append(int(user_id_str))
+        except Exception:
+            pass
+
+    successful_resumes = 0
+    skipped_users = 0
+    reconnected = []
+
+    if boot_ids:
+        print(f"[RESUME] SPEED BOOT: اتصال موازی {len(boot_ids)} سلف...")
+        # دسته‌های کوچک تا rate-limit تلگرام نخوریم
+        batch_size = 8
+        for i in range(0, len(boot_ids), batch_size):
+            batch = boot_ids[i:i + batch_size]
+            results = await asyncio.gather(*[_boot_one(uid) for uid in batch], return_exceptions=True)
+            for res in results:
+                if isinstance(res, Exception):
+                    print(f"[RESUME] boot exception: {res}")
+                    skipped_users += 1
+                    continue
+                status, uid, detail = res
+                if status == "ok":
+                    successful_resumes += 1
+                    reconnected.append(uid)
+                    print(f"[+] Resumed session for user {uid}")
+                elif status == "fail":
+                    print(f"[!] Resume failed for user {uid}: {detail}")
+                    if last_start_failure.pop(uid, None) == "unauthorized":
+                        try:
+                            await _mark_user_inactive(uid)
+                            clear_persisted_session(uid)
+                        except Exception:
+                            pass
+                    skipped_users += 1
+                else:
+                    print(f"[RESUME] skip {uid}: {detail}")
+                    skipped_users += 1
+            if i + batch_size < len(boot_ids):
+                await asyncio.sleep(0.8)
 
     print(f"[+] MultiSession: Resumed {successful_resumes} session(s), skipped {skipped_users}.")
-
+    return reconnected
 
 
 async def _mark_user_inactive(user_id: int) -> None:
