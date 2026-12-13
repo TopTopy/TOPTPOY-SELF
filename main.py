@@ -502,9 +502,18 @@ async def main():
     attach_selff(client, client.uid)
     try:
         import os as _os
-        client.help_bot_username = _os.environ.get("BOT_USERNAME") or (load_bot_config().get("bot_username") if "load_bot_config" in dir() else None)
+        from multisession import PANEL_BOT_USERNAME as _PBU
+        client.help_bot_username = (
+            _PBU
+            or _os.environ.get("BOT_USERNAME")
+            or _os.environ.get("PANEL_BOT_USERNAME")
+            or (load_bot_config().get("bot_username") if "load_bot_config" in dir() else None)
+        )
+        if client.help_bot_username:
+            client.help_bot_username = str(client.help_bot_username).lstrip("@")
     except Exception:
-        client.help_bot_username = __import__("os").environ.get("BOT_USERNAME")
+        import os as _os
+        client.help_bot_username = (_os.environ.get("BOT_USERNAME") or "").lstrip("@")
     from modules.shoptools import attach as attach_shop
     attach_shop(client, client.uid)
 

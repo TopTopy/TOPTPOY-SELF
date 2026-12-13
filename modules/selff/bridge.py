@@ -219,7 +219,11 @@ def build_bridge(client, uid: int):
     # some modules access m.ME or similar
     ns.ME = None
     ns.STATS = {"start": time.time(), "commands": 0}
-    ns.BOT_USERNAME = os.getenv("BOT_USERNAME", "")
+    try:
+        from multisession import PANEL_BOT_USERNAME as _PBU
+    except Exception:
+        _PBU = None
+    ns.BOT_USERNAME = (_PBU or os.getenv("BOT_USERNAME") or os.getenv("PANEL_BOT_USERNAME") or "").lstrip("@")
     ns.out_filters = []
     ns.VERSION = "selff-bridge"
 

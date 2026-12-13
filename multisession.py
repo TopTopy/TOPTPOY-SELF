@@ -671,9 +671,17 @@ def attach_selfbot_handlers(client: TelegramClient, user_id: int) -> None:
         attach_selff(client, user_id)
         try:
             import os as _os
-            client.help_bot_username = _os.environ.get("BOT_USERNAME", "")
-        except Exception:
-            pass
+            # اولویت: یوزرنیم واقعی ربات مدیریت که بعد از start ست می‌شود
+            client.help_bot_username = (
+                PANEL_BOT_USERNAME
+                or _os.environ.get("BOT_USERNAME")
+                or _os.environ.get("PANEL_BOT_USERNAME")
+                or ""
+            )
+            if client.help_bot_username:
+                print(f"[+] help bot username for uid={user_id}: @{client.help_bot_username}")
+        except Exception as e:
+            print(f"[!] set help_bot_username: {e}")
     except Exception as e:
         print(f"[!] Selff bridge attach error: {e}")
     try:

@@ -242,12 +242,16 @@ async def open_help_via_inline(client, event, bot_username: str | None):
         except Exception as e:
             log.info("inline help fallback: %s", e)
     text, _ = build_view("0")
-    # text-only fallback (no buttons without bot)
     lines = [text, "", "بخش‌ها:"]
     for i, (name, ic, _) in enumerate(TREE, 1):
         label = f"{ic} {name}".strip() if ic else name
-    lines.append(f"{i}. {label}")
-    lines.append("\nجزئیات: `راهنما نام‌بخش` یا از ربات پنل اینلاین استفاده کن.")
+        lines.append(f"{i}. {label}")
+    if bot_username:
+        lines.append(f"\nبرای منوی دکمه‌ای: در همین چت بنویس  `@{bot_username} help`  و نتیجه را انتخاب کن.")
+        lines.append("اگر کار نکرد: BotFather → ربات مدیریت → /setinline (یک placeholder مثل help بگذار).")
+    else:
+        lines.append("\nیوزرنیم ربات مدیریت پیدا نشد؛ بعد از بالا آمدن ربات دوباره راهنما را بزن.")
+    lines.append("جزئیات متنی: `راهنما نام‌بخش`")
     try:
         await event.edit("\n".join(lines))
     except Exception:
@@ -267,7 +271,18 @@ async def handle_help_command(event, client, uid: int, text: str):
     if t.startswith("."):
         t = t[1:]
     arg = t.split(None, 1)[1].strip() if " " in t else ""
-    bot_username = getattr(client, "help_bot_username", None) or __import__("os").environ.get("BOT_USERNAME", "")
+    bot_username = getattr(client, "help_bot_username", None)
+    if not bot_username:
+        try:
+            from multisession import PANEL_BOT_USERNAME
+            bot_username = PANEL_BOT_USERNAME
+        except Exception:
+            bot_username = None
+    if not bot_username:
+        import os as _os
+        bot_username = _os.environ.get("BOT_USERNAME") or _os.environ.get("PANEL_BOT_USERNAME") or ""
+    if bot_username:
+        bot_username = str(bot_username).lstrip("@")
 
     if not arg or arg in ("دکمه", "inline", "اینلاین"):
         await open_help_via_inline(client, event, bot_username)
