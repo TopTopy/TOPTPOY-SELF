@@ -17,52 +17,69 @@ SEP = "\n────────────────\n"
 P = ""  # دستورها بدون نقطه هم کار می‌کنند
 
 TREE = [
-    ("بازی میو", "", [
-        ("میو", "AutoMeow\n» automeow instant | schedule [1-90] | off\n» میو روشن | میو خاموش | میو زمان‌دار"),
-        ("ماهی", "AutoFish\n» autofish sell|feed|fridge instant|schedule\n» ماهی فروش | ماهی پیشی | ماهی یخچال"),
-        ("یخچال", "AutoFridge\n» autofridge sell|feed instant|schedule\n» یخچال روشن | یخچال خاموش"),
-        ("نجات", "AutoCatch\n» autocatch on|off\n» نجات روشن | نجات خاموش"),
-        ("خفاش", "AutoBat\n» autobat on|off\n» /autobat delay 2"),
+    ("بازی", "", [
+        ("میو", "automeow instant | schedule 30 | off\nمیو روشن | میو خاموش | میو زمان‌دار"),
+        ("ماهی", "autofish sell|feed|fridge instant|schedule\nماهی فروش | ماهی پیشی | ماهی یخچال"),
+        ("یخچال", "autofridge sell|feed instant|schedule\nیخچال روشن | یخچال خاموش"),
+        ("نجات", "autocatch on|off\nنجات روشن | نجات خاموش"),
+        ("خفاش", "autobat on|off\nautobat delay 2"),
+        ("پیشی", "غذادادن به پیشی از پنل بازی یا دستور ماهی"),
     ]),
     ("هوش و دانلود", "", [
-        ("هوش مصنوعی", "GPT\n» gpt متن — تک‌پاسخ\n» mygpt متن — گفتگوی پیوسته\n» badgpt / mybadgpt — لحن تند\n» پاک gpt\nنیاز: AI_API_KEY در ENV"),
-        ("دانلود", "» دانلود لینک | dl لینک\n» gmedia لینک | gvideo لینک\n» gmusic نام یا لینک | searchmusic نام\n» استوری @user"),
+        ("هوش مصنوعی", "gpt متن\nmygpt متن\nbadgpt متن | mybadgpt متن\nپاک gpt\nنیاز: AI_API_KEY"),
+        ("دانلود", "دانلود لینک | dl لینک\ngmedia لینک | gvideo لینک\ngmusic نام | searchmusic نام"),
+        ("استوری", "استوری @user\nاستوری همه @user"),
     ]),
-    ("ابزار اطلاعات", "", [
-        ("IP و شبکه", "getip 8.8.8.8\n» آیپی ..."),
-        ("ارز و کریپتو", "نرخ | نرخ ارز USD\n» کریپتو bitcoin\n» checkwallet آدرس"),
-        ("ترب و تبدیل", "سرچ ترب نام کالا\n» فینگیلیش متن\n» ununix 1700000000\n» tounix 2025-01-01 12:30"),
-        ("لیست چت", "mychats [تعداد]\n» لیست چت"),
+    ("ابزار", "", [
+        ("پینگ و اطلاعات", "پینگ | ping\nاطلاعات | من | آیدی"),
+        ("IP", "getip 8.8.8.8\nآیپی 1.1.1.1"),
+        ("ارز و کریپتو", "نرخ | نرخ ارز USD\nکریپتو bitcoin\ncheckwallet آدرس"),
+        ("ترب و تبدیل", "سرچ ترب نام کالا\nفینگیلیش متن\nکیبورد فارسی متن\nکیبورد انگلیسی متن\nununix 1700000000\ntounix 2025-01-01 12:30"),
+        ("لیست چت", "mychats 20\nلیست چت"),
+        ("ماشین حساب", "حساب 2+2*3\nپسورد 16"),
+        ("تاریخ و ساعت", "ساعت | تاریخ\nتبدیل تاریخ 1404/1/1"),
+        ("اخبار و آب‌وهوا", "آب‌وهوا تهران\nاخبار"),
     ]),
     ("متن و ظاهر", "", [
-        ("امضا", "امضا روشن | خاموش\nامضا تنظیم متن امضا"),
+        ("امضا", "امضا روشن | خاموش\nامضا تنظیم متن"),
         ("هشتگ", "هشتگ روشن | خاموش\nهشتگ تنظیم #تگ1 #تگ2"),
-        ("نقل قول", "نقل قول روشن | خاموش\n(روی ریپلای‌های خروجی)"),
-        ("ترجمه", "ترجمه خودکار en\nترجمه خودکار fa\nترجمه خودکار خاموش"),
-        ("حالت متن", "حالت بولد | ایتالیک | ...\nحالت خاموش\nبولد متن"),
+        ("نقل قول", "نقل قول روشن | خاموش"),
+        ("ترجمه", "ترجمه خودکار en\nترجمه خودکار fa\nترجمه خودکار خاموش\nترجمه fa (ریپلای)"),
+        ("حالت متن", "حالت بولد | ایتالیک | اسپویلر | کد\nحالت خاموش\nبولد متن"),
+        ("ساعت پروفایل", "ساعت نام روشن | خاموش\nساعت بیو روشن | خاموش\nفونت ساعت از پنل"),
+        ("حالت مخفی", "حالت مخفی روشن | خاموش"),
     ]),
     ("بنر و کامنت", "", [
-        ("بنر", "بنر روشن | خاموش\nبنر افزودن متن\nبنر چت — افزودن همین چت\nبنر لیست | بنر حذف 1\nزمان بنر 20 40"),
-        ("کامنت", "کامنت روشن | خاموش\nکامنت افزودن متن\nکامنت کانال — ثبت همین کانال\nکامنت لیست"),
+        ("بنر", "بنر روشن | خاموش\nبنر افزودن متن\nبنر چت\nبنر لیست | بنر حذف 1\nزمان بنر 20 40"),
+        ("کامنت", "کامنت روشن | خاموش\nکامنت افزودن متن\nکامنت کانال\nکامنت لیست"),
+        ("کامنت اول", "از پنل: کامنت اول"),
     ]),
-    ("امنیت و دشمن", "", [
-        ("دشمن و دوست", "از پنل extras:\n» دشمن / دوست (ریپلای یا آیدی)\n» فحش روشن | خاموش | افزودن | هر 3\nفایل اختیاری: data/fosh.txt"),
-        ("قفل پیوی", "قفلپیوی روشن | خاموش"),
+    ("امنیت", "", [
+        ("دشمن و دوست", "دشمن (ریپلای یا آیدی)\nدوست (ریپلای یا آیدی)\nلیست دشمن | حذف دشمن"),
+        ("فحش خودکار", "فحش روشن | خاموش\nفحش افزودن متن\nفحش هر 3\ndata/fosh.txt"),
+        ("قفل پیوی", "قفلپیوی روشن | خاموش\nسکوت پیوی روشن | خاموش"),
         ("آنتی‌لاگین", "آنتیلاگین روشن | خاموش"),
-        ("فیلتر کلمات", "فیلتر ..."),
-        ("ضد حذف / ویرایش", "ضدحذف | ضدویرایش"),
+        ("فیلتر کلمات", "فیلتر روشن | خاموش\nفیلتر افزودن کلمه"),
+        ("ضد حذف و ویرایش", "ضدحذف روشن | خاموش\nضدویرایش روشن | خاموش"),
+        ("عضویت اجباری", "عضویت اجباری روشن | خاموش"),
+        ("رصد و سکوت", "رصد (ریپلای)\nسکوت (ریپلای)"),
     ]),
-    ("خودکار و پیوی", "", [
-        ("منشی", "منشی روشن | خاموش\nتنظیم متن منشی از پنل"),
-        ("پاسخ خودکار", "پاسخ ..."),
-        ("خوش‌آمد", "خوشامد — افزودن گروه از پنل"),
+    ("خودکار", "", [
+        ("منشی", "منشی روشن | خاموش\nتنظیم منشی متن"),
+        ("پاسخ خودکار", "افزودن پاسخ کلمه,جواب\nحذف پاسخ کلمه\nلیست پاسخ\nپاسخ خودکار روشن | خاموش"),
+        ("خوش‌آمد", "خوشامد روشن | خاموش\nمتن خوشامد ..."),
         ("آنلاین", "آنلاین روشن | خاموش"),
         ("تکرار پیام", "سلف 10 متن\nسلف خاموش"),
+        ("واکنش", "واکنش روشن | خاموش\nواکنش ایموجی"),
+        ("تیک و تگ", "تیک روشن | خاموش\nتگ روشن | خاموش"),
+        ("حذف خودکار", "حذف خودکار روشن | خاموش\nزمان حذف 30"),
+        ("جوین", "جوین لینک\nخروج"),
     ]),
-    ("بکاپ و وضعیت", "", [
-        ("بکاپ تنظیمات", "بکاپ تنظیمات\nبازیابی تنظیمات (ریپلای روی zip)"),
-        ("وضعیت", "status | وضعیت | help"),
-        ("پنل", "پنل — پنل مدیریت سلف\n.پنل 1..4 در تک‌سشن متنی"),
+    ("بکاپ و سیستم", "", [
+        ("بکاپ تنظیمات", "بکاپ تنظیمات\nبازیابی تنظیمات (ریپلای روی فایل)"),
+        ("وضعیت", "وضعیت | status | پینگ"),
+        ("پنل", "پنل\nراهنما"),
+        ("بازنشانی", "از پنل: بازنشانی کامل"),
     ]),
 ]
 
@@ -103,46 +120,56 @@ def item_text(si: int, ii: int) -> str:
     return f"**{head} › {title}**\n\n{body}"
 
 
-def build_view(path: str = "0"):
-    """Return (text, rows) where rows is list[list[(label, path_key)]].
-    path_key: '0' home, '2' section, '2:1' item, 'x' close.
+def build_view(path: str = "h"):
+    """Return (text, rows of (label, path_key)).
+    h = home, sN = section, iN:M = item, x = close.
+    Section 0 must not use path '0' (that used to rebuild home).
     """
-    parts = _path_parts(path)
-    if not parts:
+    path = (path or "h").strip()
+    if path in ("", "h", "0"):
         rows, pair = [], []
         for i, (name, ic, _) in enumerate(TREE):
             label = f"{ic} {name}".strip() if ic else name
-            pair.append((label, str(i)))
+            pair.append((label, f"s{i}"))
             if len(pair) == 2:
                 rows.append(pair)
                 pair = []
         if pair:
             rows.append(pair)
-        rows.append([("• بستن •", "x")])
+        rows.append([("بستن", "x")])
         return home_text(), rows
 
-    si = parts[0]
-    if si < 0 or si >= len(TREE):
-        return home_text(), [[("• بازگشت •", "0")]]
-
-    if len(parts) == 1:
+    if path.startswith("s") and ":" not in path:
+        try:
+            si = int(path[1:])
+        except ValueError:
+            si = -1
+        if si < 0 or si >= len(TREE):
+            return home_text(), [[("بازگشت", "h")]]
         items = TREE[si][2]
         rows, pair = [], []
         for i, (n, _) in enumerate(items):
-            pair.append((n, f"{si}:{i}"))
+            pair.append((n[:28], f"i{si}:{i}"))
             if len(pair) == 2:
                 rows.append(pair)
                 pair = []
         if pair:
             rows.append(pair)
-        rows.append([("• بازگشت •", "0"), ("• بستن •", "x")])
+        rows.append([("بازگشت", "h"), ("بستن", "x")])
         return section_text(si), rows
 
-    ii = parts[1]
-    items = TREE[si][2]
-    if ii < 0 or ii >= len(items):
-        return section_text(si), [[("• بازگشت •", str(si))]]
-    return item_text(si, ii), [[("• بازگشت •", str(si)), ("• بستن •", "x")]]
+    if path.startswith("i") and ":" in path:
+        try:
+            left, right = path[1:].split(":", 1)
+            si, ii = int(left), int(right)
+        except ValueError:
+            return home_text(), [[("بازگشت", "h")]]
+        items = TREE[si][2] if 0 <= si < len(TREE) else []
+        if ii < 0 or ii >= len(items):
+            return section_text(si) if 0 <= si < len(TREE) else home_text(), [[("بازگشت", f"s{si}" if 0 <= si < len(TREE) else "h")]]
+        return item_text(si, ii), [[("بازگشت", f"s{si}"), ("بستن", "x")]]
+
+    return home_text(), [[("بازگشت", "h")]]
 
 
 def _kb_for(owner: int, path: str):
@@ -172,7 +199,7 @@ def register_help_panel(bot, get_client=None, can_access=None):
                 await ev.answer([], cache_time=0, private=True,
                                switch_pm="🔐 اول وارد حساب شو", switch_pm_param="start")
                 return
-            text, kb = _kb_for(owner, "0")
+            text, kb = _kb_for(owner, "h")
             result = await ev.builder.article(
                 title="راهنمای سلف",
                 description="منوی راهنمای اینلاین SelfSazNuLlBot",
@@ -201,9 +228,14 @@ def register_help_panel(bot, get_client=None, can_access=None):
                 except Exception:
                     pass
                 return await ev.answer()
-            view_path = "0" if path in ("", "0") else path
+            view_path = "h" if path in ("", "0", "h") else path
             text, kb = _kb_for(owner, view_path)
-            await ev.edit(text, buttons=kb, link_preview=False)
+            try:
+                await ev.edit(text, buttons=kb, link_preview=False)
+            except Exception as edit_err:
+                if "not modified" in str(edit_err).lower():
+                    return await ev.answer()
+                raise
             await ev.answer()
         except Exception as e:
             log.warning("help cb: %s", e)
@@ -230,7 +262,7 @@ async def open_help_via_inline(client, event, bot_username: str | None):
                 return True
         except Exception as e:
             log.info("inline help fallback: %s", e)
-    text, _ = build_view("0")
+    text, _ = build_view("h")
     lines = [text, "", "بخش‌ها:"]
     for i, (name, ic, _) in enumerate(TREE, 1):
         label = f"{ic} {name}".strip() if ic else name

@@ -179,6 +179,15 @@ def register_user_panel(bot, get_client, can_access):
                 if toast is None: await ev.answer()
                 else: await ev.answer(toast, alert=alert)
 
+            if cmd == "hp":
+                from modules.help_panel import _kb_for
+                text, kb = _kb_for(owner, "h")
+                try:
+                    await ev.edit(text, buttons=kb, link_preview=False)
+                except Exception as exc:
+                    if "not modified" not in str(exc).lower():
+                        print(f"[!] help from panel: {exc}")
+                return await ev.answer()
             if cmd == "sm":
                 text, kb = ltmpanel.build_self_manager_menu(owner, uid, ctx, page=1)
                 return await show(text, kb)

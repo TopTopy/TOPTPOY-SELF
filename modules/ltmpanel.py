@@ -219,6 +219,31 @@ FEATURES = {
                 "short": "خوش‌آمد به عضو جدید گروه‌های انتخابی",
                 "desc": "👋 **خوش‌آمدگویی**\n\nبرای گروه‌های انتخابی، به هر عضو جدید پیام خوش‌آمد می‌دهد.\nمتن با دستور `.خوشامد` تنظیم می‌شود.",
                 "nav": [("📋 انتخاب گروه‌ها", "ls", "w", "0")]},
+
+    "gpt": {"page": "p5", "label": "هوش مصنوعی", "kind": "nav",
+            "short": "گفتگو با GPT",
+            "desc": "**هوش مصنوعی**\n\n`gpt متن` تک‌پاسخ\n`mygpt متن` پیوسته\n`badgpt متن` لحن تند\n`پاک gpt`\nنیاز به AI_API_KEY"},
+    "dl": {"page": "p5", "label": "دانلودر", "kind": "nav",
+           "short": "ویدیو، موزیک، فایل",
+           "desc": "**دانلودر**\n\n`دانلود لینک`\n`gmedia لینک` `gvideo لینک`\n`gmusic نام` `searchmusic نام`"},
+    "banner": {"page": "p6", "label": "بنر", "kind": "nav",
+               "short": "ارسال دوره‌ای بنر",
+               "desc": "**بنر**\n\n`بنر روشن` `بنر خاموش`\n`بنر افزودن متن` `بنر چت` `بنر لیست`"},
+    "signature": {"page": "p6", "label": "امضا", "kind": "nav",
+                  "short": "امضا انتهای پیام",
+                  "desc": "**امضا**\n\n`امضا روشن` `امضا خاموش`\n`امضا تنظیم متن`"},
+    "hashtag": {"page": "p6", "label": "هشتگ", "kind": "nav",
+                "short": "هشتگ انتهای پیام",
+                "desc": "**هشتگ**\n\n`هشتگ روشن` `هشتگ خاموش`\n`هشتگ تنظیم #تگ1 #تگ2`"},
+    "backup_set": {"page": "p1", "label": "بکاپ تنظیمات", "kind": "nav",
+                   "short": "خروجی و بازیابی تنظیمات",
+                   "desc": "**بکاپ**\n\n`بکاپ تنظیمات`\n`بازیابی تنظیمات` روی فایل ریپلای"},
+    "curse": {"page": "p4", "label": "فحش خودکار", "kind": "nav",
+              "short": "پاسخ خودکار به دشمن",
+              "desc": "**فحش خودکار**\n\n`فحش روشن` `فحش خاموش`\n`فحش افزودن متن` `فحش هر 3`"},
+    "torob": {"page": "p5", "label": "ترب و IP", "kind": "nav",
+              "short": "جستجوی کالا و اطلاعات IP",
+              "desc": "**ابزار اطلاعات**\n\n`سرچ ترب نام`\n`getip 8.8.8.8`\n`mychats 20`\n`فینگیلیش متن`"},
 }
 
 # قابلیت‌هایی که برای هر چت جدا هستن (روشن/خاموش فقط همین چت)
@@ -305,7 +330,8 @@ SELF_MENU_ORDER = [
     "anti_login", "first_comment", "enemy", "friend", "mute", "watch",
     "welcome",
     "calc", "weather", "rates", "crypto", "wallet", "gifts", "digikala", "translate", "news", "stats", "story",
-    "textmode", "fun_edit",
+    "textmode", "fun_edit", "gpt", "dl", "banner", "signature", "hashtag",
+    "backup_set", "curse", "torob",
 ]
 
 
@@ -366,6 +392,7 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
             [_btn(_expire_text(owner), up._cb(owner, "noop", "", "", ctx), "b")],
             [_btn("منشی", up._cb(owner, "desc", "secretary", "p2", ctx), "b"),
              _btn("اطلاعات", up._cb(owner, "desc", "info", "p1", ctx), "b")],
+            [_btn("راهنمای کامل", up._cb(owner, "hp", "", "", ctx), "g")],
         ]
         if total > 1:
             kb.append([
