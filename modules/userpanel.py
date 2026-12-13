@@ -121,27 +121,29 @@ def register_user_panel(bot, get_client, can_access):
         try:
             owner = ev.sender_id
             client = get_client(owner)
-            if not client or not can_access(owner):
-                await ev.answer([], cache_time=0, private=True, switch_pm="🔐 اول توی ربات وارد حسابت شو", switch_pm_param="start")
-                return
             q = (ev.text or "").strip()
-            # راهنمای اینلاین جداگانه در help_panel ثبت می‌شود
             if q.strip().lower() in ("help", "راهنما", "helpmenu", "hm", "guide"):
                 return
-            try: ctx = int(q)
-            except ValueError: ctx = 0
-            from modules import ltmpanel
-            await ltmpanel.prefetch(client, getattr(client, "uid", owner))
-            text, kb = ltmpanel.build_main(owner, getattr(client, "uid", owner), ctx)
-            from modules.anime_media import media_for_send
-            # اگر فایل GIF قبلاً توسط ربات آپلود شده، از ارجاع تلگرام استفاده کن؛
-            # در غیر این صورت فایل محلی فقط برای اولین بار آپلود می‌شود.
-            media = await media_for_send("welcome")
-            result = await ltmpanel.make_result(ev, text, kb, media=media)
+            # سشن زنده یعنی کاربر لاگین است؛ حالت private فایل نباید پنل را ببندد
+            if not client:
+                await ev.answer([], cache_time=0, private=True,
+                                switch_pm="اول وارد حساب شو", switch_pm_param="start")
+                print(f"[!] inline panel: no live client for {owner}")
+                return
             try:
-                await ev.answer([result], cache_time=0, private=True)
-            except Exception as e:
-                print(f"[!] [USERPANEL] inline answer error: {e}")
+                ctx = int(q)
+            except ValueError:
+                ctx = 0
+            from modules import ltmpanel
+            text, kb = ltmpanel.build_main(owner, getattr(client, "uid", owner), ctx)
+            result = ev.builder.article(
+                title="پنل سلف",
+                description="مدیریت سلف",
+                text=text,
+                buttons=kb,
+                link_preview=False,
+            )
+            await ev.answer([result], cache_time=0, private=True)
         except Exception as e:
             print(f"[!] [USERPANEL] inline handler error: {type(e).__name__}: {e}")
 
