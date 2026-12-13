@@ -2992,7 +2992,7 @@ def setup(m):
 
     # ═════════════════════ حلقهٔ پس‌زمینه ═════════════════════
     # کش اسکن چتهای دارای درخواست عضویت (هر ۵ دقیقه یکبار، نه هر ۵ ثانیه)
-    from autoapprove import AutoApprover
+    from modules.selff.autoapprove import AutoApprover
     approver = AutoApprover(C(), store, active)
     _approve_scan = {"next": 0.0, "tick": 0.0, "ids": []}  # legacy command timer references
 

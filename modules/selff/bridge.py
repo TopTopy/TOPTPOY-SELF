@@ -65,6 +65,28 @@ class Store:
         return self.d.get(key, default)
 
     def __getitem__(self, key):
+        if key not in self.d:
+            # auto-seed common types so handlers don't KeyError
+            if key.endswith("_on") or key.endswith("_enabled") or key in (
+                "comment_on", "banner_on", "sig_on", "tags_on", "quote_on",
+                "pvlock", "antispam", "anti_spam", "secretary", "autoreply",
+                "savedelete", "saveedit", "savemedia", "rand_on", "bale_auto",
+                "curse_enabled", "self_on", "self_public", "welcome_on",
+            ):
+                self.d[key] = False
+            elif key in (
+                "blacklist", "whitelist", "muted", "special", "banners",
+                "banner_chats", "comments", "comment_channels", "welcome_chats",
+                "approve_chats", "rand_channels", "self_off_chats", "pv_ok",
+                "filter_words", "enemies", "friends",
+            ):
+                self.d[key] = []
+            elif key in ("wallets", "activity", "reactions", "locks", "replies"):
+                self.d[key] = {}
+            elif key in ("banner_range", "sched_range"):
+                self.d[key] = [20, 40] if key == "banner_range" else []
+            else:
+                self.d[key] = None
         return self.d[key]
 
     def __setitem__(self, key, value):
@@ -141,19 +163,40 @@ def build_bridge(client, uid: int):
         "self_public": True,
         "curse_enabled": False,
         "curse_rate": 1,
+        "curse_consecutive": 1,
+        "curse_reply": True,
+        "curse_delete": True,
         "blacklist": [],
+        "whitelist": [],
         "special": [],
         "muted": [],
+        "pv_ok": [],
         "reactions": {},
         "locks": {},
+        "replies": {},
         "banners": [],
         "banner_chats": [],
+        "banner_range": [20, 40],
+        "banner_next": 0,
         "comments": [],
         "comment_channels": [],
+        "comment_on": False,
+        "banner_on": False,
         "welcome_chats": [],
         "approve_chats": [],
         "wallets": {},
         "activity": {},
+        "sig_on": False, "sig_text": "",
+        "tags_on": False, "tags_text": "",
+        "quote_on": False, "tr_out": "", "tr_in": "",
+        "secretary": False, "sec_text": "",
+        "autoreply": False, "auto_text": "",
+        "pvlock": False, "antispam": False, "anti_spam": False,
+        "savedelete": False, "saveedit": False, "savemedia": False,
+        "welcome_on": True, "welcome_text": "خوش اومدی {name}",
+        "bday_text": "تولدت مبارک {name}", "bday_last": "",
+        "enemy": {"all": [], "pv": [], "group": [], "here": {}},
+        "friend": {"all": [], "pv": [], "group": [], "here": {}},
     })
     store.save()
 
@@ -176,6 +219,28 @@ def build_bridge(client, uid: int):
     # some modules access m.ME or similar
     ns.ME = None
     ns.STATS = {"start": time.time(), "commands": 0}
+    ns.BOT_USERNAME = os.getenv("BOT_USERNAME", "")
+    ns.out_filters = []
+    ns.VERSION = "selff-bridge"
+
+    def _is_command_text(text: str) -> bool:
+        t = norm(text).lower()
+        if not t:
+            return False
+        for a in list(commands.keys()):
+            if t == a or t.startswith(a + " "):
+                return True
+        return False
+
+    async def render(event, text: str = "", **kwargs):
+        return await say(event, text or "")
+
+    async def c_macro_add(event, arg=""):
+        await say(event, "این دستور در این نسخه در دسترس نیست.")
+
+    ns._is_command_text = _is_command_text
+    ns.render = render
+    ns.c_macro_add = c_macro_add
 
     _BRIDGES[uid] = ns
     _COMMANDS[uid] = commands
