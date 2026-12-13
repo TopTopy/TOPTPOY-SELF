@@ -245,7 +245,8 @@ async def open_help_via_inline(client, event, bot_username: str | None):
     # text-only fallback (no buttons without bot)
     lines = [text, "", "بخش‌ها:"]
     for i, (name, ic, _) in enumerate(TREE, 1):
-        lines.append(f"{i}. {(f"{ic} {name}").strip() if ic else name}")
+        label = f"{ic} {name}".strip() if ic else name
+    lines.append(f"{i}. {label}")
     lines.append("\nجزئیات: `راهنما نام‌بخش` یا از ربات پنل اینلاین استفاده کن.")
     try:
         await event.edit("\n".join(lines))
