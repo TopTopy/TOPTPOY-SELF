@@ -19,8 +19,9 @@ _COLORS = {"g": "bg_success", "b": "bg_primary", "r": "bg_danger"}
 _me = {}
 
 BANNER_TEXT = (
-    "▣ **NEXUS**  ·  کنترل سلف\n"
-    "▁▂▃▄▅▆▇█▇▆▅▄▃▂▁\n"
+    "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n"
+    " SelfSazNuLlBot \n"
+    "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯\n\n"
 )
 
 PAGES = {
