@@ -13,7 +13,27 @@ import os
 import re
 import time
 from pathlib import Path
-from types import SimpleNamespace
+from types import SimpleNamespace  # kept for compatibility
+
+class BridgeNS:
+    """Module-like object for selff setup(m). Missing attrs become async stubs."""
+    def __init__(self, **kwargs):
+        for k, v in kwargs.items():
+            setattr(self, k, v)
+
+    def __getattr__(self, name):
+        # Avoid infinite recursion for dunder
+        if name.startswith('__'):
+            raise AttributeError(name)
+        async def _stub(event, arg=''):
+            try:
+                await say(event, f'دستور {name} در این نسخه کامل پیاده نشده.')
+            except Exception:
+                pass
+        # cache so cmd() binds the same function
+        setattr(self, name, _stub)
+        return _stub
+
 
 log = logging.getLogger("selff.bridge")
 
@@ -200,7 +220,7 @@ def build_bridge(client, uid: int):
     })
     store.save()
 
-    ns = SimpleNamespace(
+    ns = BridgeNS(
         client=client,
         store=store,
         COMMANDS=commands,
