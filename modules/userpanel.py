@@ -97,6 +97,9 @@ def fridge_active_chats(uid: int) -> list:
 def catch_active_chats(uid: int) -> list:
     return [c for c, d in get_catch_cfg(uid).items() if isinstance(d, dict) and d.get("status")]
 
+_LAST_PANEL_GIF = {}
+
+
 async def _edit(ev, text: str, kb, bot=None, media_key=None, media=None):
     """ویرایش پنل. گیف مدیریت سلف جدا از دو گیف ولکام است."""
     if media is None and media_key and media_key not in ("welcome", "welcome2"):
@@ -178,14 +181,19 @@ def register_user_panel(bot, get_client, can_access):
                 return
 
             async def show(text, kb, toast=None, alert=False):
+                from modules.anime_media import media_for_send, panel_media_key, remember_telegram_media
+                key = panel_media_key(cmd, a, b)
+                query = getattr(ev, "query", None)
+                mid = getattr(query, "msg_id", None) if query is not None else None
+                slot = (getattr(ev, "chat_id", None), mid or getattr(ev, "message_id", None))
                 media = None
-                if cmd in ("sm", "sp", "ss", "desc"):
-                    from modules.anime_media import random_feature_media
-                    media = await random_feature_media()
-                elif cmd == "mn":
-                    from modules.anime_media import media_for_send
-                    media = await media_for_send("welcome")
+                if key and _LAST_PANEL_GIF.get(slot) != key:
+                    media = await media_for_send(key)
                 status, info = await _edit(ev, text, kb, bot=bot, media=media)
+                if key and status == edit_guard.OK:
+                    _LAST_PANEL_GIF[slot] = key
+                    if media is not None:
+                        remember_telegram_media(key, info)
                 if status in (edit_guard.THROTTLED, edit_guard.FLOOD):
                     return await ev.answer()
                 if toast is None: await ev.answer()

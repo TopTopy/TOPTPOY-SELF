@@ -23,9 +23,13 @@ ASSETS = {
     "meow": "https://media1.tenor.com/m/1Po5rIThXfQAAAAd/anime-cat-girl.gif",
     "fish": "https://media1.tenor.com/m/rYmFBq4wRekAAAAd/tsuritama-anime.gif",
     "fridge": "https://media1.tenor.com/m/cLKi5LT51twAAAAd/shokugeki-no.gif",
+    "guard": "https://media1.tenor.com/m/5e2-v0u8b0sAAAAd/anime-shield.gif",
+    "tools": "https://media1.tenor.com/m/iMUKJ0TEeOkAAAAd/anime-keyboard.gif",
 }
 ASSET_FALLBACKS = {
     "welcome": ["welcome2", "meow", "automation"],
+    "guard": ["automation", "clock"],
+    "tools": ["automation", "clock"],
 }
 CACHE_DIR = Path("data/anime_gifs")
 _UPLOAD_COOLDOWN_UNTIL = 0.0
@@ -319,12 +323,23 @@ def random_feature_gif() -> str:
 
 
 def panel_media_key(command, a="", b=""):
-    """صفحه اصلی ولکام است؛ داخل مدیریت سلف هر صفحه/قابلیت یک گیف رندوم غیرولکام."""
+    """هر بخش مدیریت سلف یک گیف ثابت. داخل همان بخش گیف عوض نمی‌شود."""
     if command in ("mn", "acc", "cl"):
         return "welcome"
-    if command in ("sm", "sp", "ss", "desc", "tog", "cg", "cf"):
-        return random_feature_gif()
-    return "welcome"
+    page = str(a or "1")
+    if command == "sm" or (command == "sp" and page == "1") or command == "ss":
+        return "clock"
+    if command == "sp" and page == "2" or command in ("ax", "rx"):
+        return "automation"
+    if command == "sp" and page == "3" or command == "mg":
+        return "meow"
+    if command == "sp" and page == "4" or command == "en":
+        return "guard"
+    if command == "sp" and page == "5" or command in ("tl", "mk"):
+        return "tools"
+    if command in ("desc", "tog", "cg", "cf"):
+        return None
+    return None
 
 
 def clear_persisted_media(key: str | None = None) -> None:
