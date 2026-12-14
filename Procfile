@@ -1,1 +1,1 @@
-worker: python alfredself_clean.py
+web: python main.py
