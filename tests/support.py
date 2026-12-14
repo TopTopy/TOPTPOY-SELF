@@ -110,6 +110,13 @@ def install() -> None:
         "telethon.network": network,
         "telethon.network.connection": network.connection,
     }
+    for name in ("telethon.sessions", "telethon.tl.functions.messages", "telethon.tl.functions.stories",
+                 "telethon.tl.functions.account", "telethon.tl.functions.photos",
+                 "telethon.tl.functions.users", "telethon.tl.functions.contacts",
+                 "telethon.tl.functions.auth"):
+        mods[name] = _AutoModule(name)
+        parent, child = name.rsplit(".", 1)
+        setattr(mods[parent], child, mods[name])
     sys.modules.update(mods)
     sys.path.insert(0, PROJECT_ROOT)
     sys._meowace_telethon_stub = True

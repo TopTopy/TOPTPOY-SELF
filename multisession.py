@@ -4,6 +4,7 @@ import json
 import time
 import asyncio
 import tempfile
+import threading
 import weakref
 from pathlib import Path
 from typing import Dict, Tuple, Optional, Callable
@@ -250,6 +251,32 @@ def save_bot_config(config_payload: dict) -> None:
 
 
 _bot_data_lock = None
+
+
+_bot_loop = None
+_web_write_lock = threading.Lock()
+
+
+def set_bot_loop(loop) -> None:
+    global _bot_loop
+    _bot_loop = loop
+
+
+def update_bot_data_from_thread(mutate):
+    """خواندن، تغییر و ذخیره‌ی اتمی bot_data از ترد وب‌پنل."""
+    def _apply():
+        data = load_bot_data()
+        result = mutate(data)
+        save_bot_data(data)
+        return result
+
+    if _bot_loop is not None and _bot_loop.is_running():
+        async def _locked():
+            async with get_bot_data_lock():
+                return _apply()
+        return asyncio.run_coroutine_threadsafe(_locked(), _bot_loop).result(15)
+    with _web_write_lock:
+        return _apply()
 
 
 def get_bot_data_lock() -> asyncio.Lock:

@@ -131,6 +131,17 @@ def _log(uid, kind, msg):
         pass
 
 
+_LOGIN_FAILS: dict = {}
+_LOGIN_MAX = 5
+_LOGIN_WINDOW = 900
+
+
+def _login_blocked(ip: str) -> bool:
+    recent = [t for t in _LOGIN_FAILS.get(ip, []) if time.time() - t < _LOGIN_WINDOW]
+    _LOGIN_FAILS[ip] = recent
+    return len(recent) >= _LOGIN_MAX
+
+
 def create_app():
     from flask import (
         Flask, redirect, render_template, request, session,
@@ -282,10 +293,19 @@ def create_app():
             return render_template("admin_login.html", disabled=True, error=None, version=VERSION)
         error = None
         if request.method == "POST":
-            if request.form.get("user") == user and request.form.get("pass") == pw:
+            # آخرین مقدار X-Forwarded-For را پروکسی (Railway) اضافه می‌کند
+            ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "?").split(",")[-1].strip()
+            if _login_blocked(ip):
+                error = "تلاش زیاد. ۱۵ دقیقه بعد دوباره امتحان کنید."
+                return render_template("admin_login.html", disabled=False, error=error, version=VERSION), 429
+            ok_user = hmac.compare_digest(request.form.get("user", "").encode(), user.encode())
+            ok_pass = hmac.compare_digest(request.form.get("pass", "").encode(), pw.encode())
+            if ok_user and ok_pass:
+                _LOGIN_FAILS.pop(ip, None)
                 session["admin"] = True
                 session.pop("uid", None)
                 return redirect(url_for("admin"))
+            _LOGIN_FAILS.setdefault(ip, []).append(time.time())
             error = "نام کاربری یا رمز اشتباه است."
         return render_template("admin_login.html", disabled=False, error=error, version=VERSION)
 
@@ -498,17 +518,23 @@ def create_app():
         if not uid:
             return jsonify({"ok": False, "error": "auth"}), 401
         import time as _t
-        from multisession import load_bot_data, save_bot_data, get_bot_data_lock, load_bot_config
-        # get_bot_data_lock is async — use simple load/save under note that bot also locks
-        pid = f"pay_{uid}_{int(_t.time())}"
-        data = load_bot_data()
-        data.setdefault("pending_payments", {})[pid] = {
-            "user_id": int(uid),
-            "status": "awaiting_admin_approval",
-            "created_at": _t.time(),
-            "source": "webpanel",
-        }
-        save_bot_data(data)
+        from multisession import update_bot_data_from_thread, load_bot_config
+        def _add(data):
+            pending = data.setdefault("pending_payments", {})
+            # درخواست تکراری نساز
+            for old_pid, info in pending.items():
+                if info.get("user_id") == int(uid):
+                    return old_pid
+            new_pid = f"pay_{uid}_{int(_t.time())}"
+            pending[new_pid] = {
+                "user_id": int(uid),
+                "status": "awaiting_admin_approval",
+                "created_at": _t.time(),
+                "source": "webpanel",
+            }
+            return new_pid
+
+        pid = update_bot_data_from_thread(_add)
         cfg = load_bot_config()
         sub = cfg.get("subscription") or {}
         _log(uid, "shop", f"درخواست خرید #{pid}")
@@ -527,23 +553,26 @@ def create_app():
         if not uid:
             return jsonify({"ok": False, "error": "auth"}), 401
         import time as _t
-        from multisession import load_bot_config, load_bot_data, save_bot_data, is_admin
+        from multisession import load_bot_config, update_bot_data_from_thread, is_admin
         cfg = load_bot_config()
         trial = cfg.get("trial") or {}
         if not trial.get("enabled"):
             return jsonify({"ok": False, "error": "trial_disabled"}), 400
-        data = load_bot_data()
-        u = data.setdefault("users", {}).setdefault(str(uid), {})
-        if u.get("trial_used") and not is_admin(uid, cfg):
-            return jsonify({"ok": False, "error": "trial_used"}), 400
         hours = int(trial.get("duration_hours") or 24)
-        now = _t.time()
-        base = max(float(u.get("subscription_expire") or 0), now)
-        u["subscription_expire"] = base + hours * 3600
-        u["trial_used"] = True
-        save_bot_data(data)
+
+        def _grant(data):
+            u = data.setdefault("users", {}).setdefault(str(uid), {})
+            if u.get("trial_used") and not is_admin(uid, cfg):
+                return None
+            u["subscription_expire"] = max(float(u.get("subscription_expire") or 0), _t.time()) + hours * 3600
+            u["trial_used"] = True
+            return u["subscription_expire"]
+
+        expire_at = update_bot_data_from_thread(_grant)
+        if expire_at is None:
+            return jsonify({"ok": False, "error": "trial_used"}), 400
         _log(uid, "shop", f"فعال‌سازی تست {hours}h")
-        return jsonify({"ok": True, "expire_at": u["subscription_expire"], "expire_str": _fmt_expire(u["subscription_expire"])})
+        return jsonify({"ok": True, "expire_at": expire_at, "expire_str": _fmt_expire(expire_at)})
 
     @app.route("/api/shop/activate", methods=["POST"])
     def api_shop_activate():
@@ -565,10 +594,10 @@ def create_app():
                 cluster.send_cmd(int(nid), int(uid), "start")
         except Exception:
             pass
-        # فلگ برای resume در bot_manager
-        data.setdefault("users", {}).setdefault(str(uid), {})["web_activate_request"] = time.time()
-        from multisession import save_bot_data
-        save_bot_data(data)
+        # فلگ برای bot_manager (process_web_requests)
+        from multisession import update_bot_data_from_thread
+        update_bot_data_from_thread(
+            lambda d: d.setdefault("users", {}).setdefault(str(uid), {}).update(web_activate_request=time.time()))
         _log(uid, "shop", "درخواست فعال‌سازی سلف")
         return jsonify({"ok": True, "message": "درخواست فعال‌سازی ثبت شد. اگر سشن ذخیره شده باشد طی چند لحظه بالا می‌آید."})
 

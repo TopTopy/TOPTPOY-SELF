@@ -35,6 +35,7 @@ from multisession import (
     ensure_environment_directories,
     resume_all_sessions, subscription_monitor_loop,
     set_panel_bot_username, get_owner_api,
+    set_bot_loop, user_has_stored_session,
 )
 from modules import edit_guard
 from modules.utils import load_json_setting, save_json_setting, convert_persian_digits
@@ -155,7 +156,10 @@ async def replace_callback_message(ev, bot, text, **kwargs):
         await _answer_quietly(ev)
         return None
     if status in (edit_guard.THROTTLED, edit_guard.FLOOD):
-        await _answer_quietly(ev)
+        try:
+            await ev.answer(edit_guard.wait_notice(info))
+        except Exception:
+            pass
         return None
 
     # status == ERROR
@@ -729,6 +733,40 @@ async def notify_admin_payment_request(bot: TelegramClient, payment_id: str, use
     except Exception as e:
         print(f"[!] Error notifying admin of payment request: {e}")
 
+async def process_web_requests(bot):
+    """خرید و فعال‌سازی ثبت‌شده در وب‌پنل را اجرا می‌کند."""
+    cfg = load_bot_config()
+    data = load_bot_data()
+    admin_id = cfg.get("admin_id")
+    for pid, info in list(data.get("pending_payments", {}).items()):
+        if info.get("source") != "webpanel" or info.get("admin_notified") or not admin_id:
+            continue
+        await notify_admin_payment_request(bot, pid, info["user_id"], cfg, data)
+        async with get_bot_data_lock():
+            fresh = load_bot_data()
+            if pid in fresh.get("pending_payments", {}):
+                fresh["pending_payments"][pid]["admin_notified"] = True
+                save_bot_data(fresh)
+
+    requested = [u for u, r in data.get("users", {}).items() if r.get("web_activate_request")]
+    for uid_str in requested:
+        async with get_bot_data_lock():
+            fresh = load_bot_data()
+            record = fresh.get("users", {}).get(uid_str, {})
+            if not record.pop("web_activate_request", None):
+                continue
+            save_bot_data(fresh)
+        uid = int(uid_str)
+        if _get_live_client(uid) or not can_user_access(uid, cfg, fresh) or not user_has_stored_session(uid):
+            continue
+        api_id, api_hash = get_owner_api(cfg)
+        ok, message = await start_user_client(uid, api_id, api_hash, get_proxy_kwargs(cfg))
+        try:
+            await bot.send_message(uid, ("✅ " if ok else "⚠️ ") + message)
+        except Exception as e:
+            print(f"[!] web activate notify {uid}: {e}")
+
+
 async def notify_admin_receipt(bot: TelegramClient, payment_id: str, user_id: int, receipt_msg: events.NewMessage.Event, bot_config: dict, bot_data: dict):
     admin_id = bot_config.get("admin_id")
     if not admin_id:
@@ -963,6 +1001,11 @@ async def start_bot_manager(main_config: dict):
             return  # کلیک‌های پنل شیشه‌ای رو modules/userpanel هندل می‌کنه
         bot_cfg = load_bot_config()
         bot_dt = load_bot_data()
+
+        # دکمه‌های تأیید/رد پرداخت فقط برای ادمین؛ داده‌ی دکمه قابل جعل است
+        if data.startswith(("pay_app", "pay_rej")) and not is_admin(user_id, bot_cfg):
+            await ev.answer("❌ دسترسی ندارید.", alert=True)
+            return
 
         if data == "btn_main_menu":
             ok_join, missing = await user_joined_required(bot, user_id, bot_cfg)
@@ -1233,33 +1276,15 @@ async def start_bot_manager(main_config: dict):
 
         elif data.startswith("pay_app1_"):
             pid = data.replace("pay_app1_", "")
-            target_uid = None
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).get(pid)
-                if pay_info:
-                    pay_info["status"] = "awaiting_receipt"
-                    target_uid = pay_info["user_id"]
-                    save_bot_data(bot_dt)
-                else:
-                    # اگر بعد از ری‌استارت pending پاک شده، user_id را از خود pid بازیابی کن
-                    # فرمت: pay_{user_id}_{timestamp}
-                    try:
-                        parts = pid.split("_")
-                        if len(parts) >= 3 and parts[0] == "pay":
-                            target_uid = int(parts[1])
-                            bot_dt.setdefault("pending_payments", {})[pid] = {
-                                "user_id": target_uid,
-                                "status": "awaiting_receipt",
-                                "created_at": time.time(),
-                                "recovered": True,
-                            }
-                            save_bot_data(bot_dt)
-                    except Exception:
-                        target_uid = None
-                    if not target_uid:
-                        await ev.answer("درخواست یافت نشد.", alert=True)
-                        return
+                if not pay_info or pay_info.get("status") != "awaiting_admin_approval":
+                    await ev.answer("درخواست یافت نشد یا قبلاً پردازش شده.", alert=True)
+                    return
+                pay_info["status"] = "awaiting_receipt"
+                target_uid = pay_info["user_id"]
+                save_bot_data(bot_dt)
 
             card_num = "5892101760002549"
             sub_cfg = bot_cfg.get("subscription", {})
@@ -1288,15 +1313,10 @@ async def start_bot_manager(main_config: dict):
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).pop(pid, None)
-                if pay_info:
-                    target_uid = pay_info["user_id"]
-                else:
-                    try:
-                        parts = pid.split("_")
-                        if len(parts) >= 3 and parts[0] == "pay":
-                            target_uid = int(parts[1])
-                    except Exception:
-                        target_uid = None
+                if not pay_info:
+                    await ev.answer("درخواست یافت نشد یا قبلاً پردازش شده.", alert=True)
+                    return
+                target_uid = pay_info["user_id"]
                 save_bot_data(bot_dt)
             if target_uid:
                 try:
@@ -1313,19 +1333,10 @@ async def start_bot_manager(main_config: dict):
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).pop(pid, None)
-                if pay_info:
-                    target_uid = pay_info["user_id"]
-                else:
-                    try:
-                        parts = pid.split("_")
-                        if len(parts) >= 3 and parts[0] == "pay":
-                            target_uid = int(parts[1])
-                    except Exception:
-                        target_uid = None
-                if not target_uid:
-                    await ev.answer("پرداخت یافت نشد یا قبلاً پردازش شده.", alert=True)
+                if not pay_info:
+                    await ev.answer("درخواست یافت نشد یا قبلاً پردازش شده.", alert=True)
                     return
-
+                target_uid = pay_info["user_id"]
                 uid_str = str(target_uid)
                 sub_cfg = bot_cfg.get("subscription", {})
                 days = sub_cfg.get("duration_days", 30)
@@ -1362,15 +1373,10 @@ async def start_bot_manager(main_config: dict):
             async with get_bot_data_lock():
                 bot_dt = load_bot_data()
                 pay_info = bot_dt.get("pending_payments", {}).pop(pid, None)
-                if pay_info:
-                    target_uid = pay_info["user_id"]
-                else:
-                    try:
-                        parts = pid.split("_")
-                        if len(parts) >= 3 and parts[0] == "pay":
-                            target_uid = int(parts[1])
-                    except Exception:
-                        target_uid = None
+                if not pay_info:
+                    await ev.answer("درخواست یافت نشد یا قبلاً پردازش شده.", alert=True)
+                    return
+                target_uid = pay_info["user_id"]
                 save_bot_data(bot_dt)
             if target_uid:
                 await cleanup_user_login_state(target_uid)
@@ -1955,6 +1961,17 @@ async def start_bot_manager(main_config: dict):
             print(f"[!] Notification error to {uid}: {e}")
     asyncio.create_task(subscription_monitor_loop(_notify_user))
     asyncio.create_task(login_state_janitor())
+
+    set_bot_loop(asyncio.get_running_loop())
+
+    async def _web_requests_loop():
+        while True:
+            try:
+                await process_web_requests(bot)
+            except Exception as e:
+                print(f"[!] web requests: {type(e).__name__}: {e}")
+            await asyncio.sleep(10)
+    asyncio.create_task(_web_requests_loop())
 
     # وب‌پنل (اختیاری)
     if os.getenv("PANEL_URL") or os.getenv("PANEL_PORT") or os.getenv("ENABLE_WEBPANEL") == "1":

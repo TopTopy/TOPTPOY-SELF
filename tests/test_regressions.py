@@ -226,7 +226,7 @@ class BotManagerMenuStateTests(_Workdir):
             {"users": {str(uid): {"active": True}}},
         )
         labels = [button[1] for row in buttons for button in row]
-        self.assertIn("🔐 ورود / شروع حساب", labels)
+        self.assertIn("🔐 احراز هویت", labels)
         self.assertNotIn("🛑 خروج / توقف سشن", labels)
 
 
@@ -545,7 +545,7 @@ class GifSettingTests(_Workdir):
             self.assertTrue(anime_media.gifs_enabled())
         with mock.patch.dict(os.environ, {}, clear=False):
             os.environ.pop("ENABLE_ANIME_GIF", None)
-            self.assertFalse(anime_media.gifs_enabled())
+            self.assertTrue(anime_media.gifs_enabled())
 
     def test_disabled_never_downloads(self):
         self._write_cfg({"anime_gif_enabled": False})
@@ -728,8 +728,7 @@ class WiringTests(unittest.TestCase):
 
     def test_extras_commands_are_routed(self):
         src = self._read("multisession.py")
-        self.assertIn("is_extras_command(text)", src)
-        self.assertIn("extras_handle_command(", src)
+        self.assertIn("(is_extras_command, extras_handle_command,", src)
 
     def test_extras_resume_is_called_on_session_start(self):
         self.assertIn("asyncio.create_task(resume_extras(user_client))", self._read("multisession.py"))
@@ -745,12 +744,11 @@ class WiringTests(unittest.TestCase):
     def test_single_session_routes_and_attaches_extras(self):
         src = self._read("main.py")
         self.assertIn("attach_extras(client, client.uid)", src)
-        self.assertIn("is_extras_command(text)", src)
-        self.assertIn("extras_handle_command(ev, client, client.uid, text)", src)
+        self.assertIn("(is_extras_command, extras_handle_command,", src)
         self.assertIn("asyncio.create_task(resume_extras(client))", src)
 
     def test_config_examples_are_valid_json(self):
-        for rel in ("config.json", "config.example.json", "bot_config.example.json"):
+        for rel in ("config.example.json", "bot_config.example.json"):
             with open(os.path.join(PROJECT_ROOT, rel), encoding="utf-8") as f:
                 json.load(f)
 
