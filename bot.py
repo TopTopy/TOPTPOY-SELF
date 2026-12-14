@@ -82,6 +82,45 @@ temp_Client = {}
 lock = asyncio.Lock()
 
 
+def install_self(user_id):
+    """Copy the selfbot tree into selfs/self-<id>.
+
+    The repo ships the unpacked tree in source/. source/Self.zip is used only if present.
+    """
+    dest = f"selfs/self-{user_id}"
+    if os.path.isfile(os.path.join(dest, "self.py")):
+        return dest
+    os.makedirs(dest, exist_ok=True)
+    zip_path = "source/Self.zip"
+    if os.path.isfile(zip_path):
+        with zipfile.ZipFile(zip_path, "r") as extract:
+            extract.extractall(dest)
+        return dest
+    src = "source"
+    if not os.path.isfile(os.path.join(src, "self.py")):
+        raise FileNotFoundError("source/self.py is missing")
+    for name in os.listdir(src):
+        s = os.path.join(src, name)
+        d = os.path.join(dest, name)
+        if os.path.isdir(s):
+            shutil.copytree(s, d, dirs_exist_ok=True)
+        else:
+            shutil.copy2(s, d)
+    return dest
+
+
+async def drop_temp_client(chat_id):
+    async with lock:
+        entry = temp_Client.pop(chat_id, None)
+    client = (entry or {}).get("client")
+    if client is None:
+        return
+    try:
+        await client.disconnect()
+    except Exception:
+        pass
+
+
 
 # DB helpers imported from db.py (PostgreSQL via DATABASE_URL)
 
@@ -713,11 +752,13 @@ async def call(c, call):
 
                 async with lock:
 
-                    await temp_Client[chat_id]["client"].disconnect()
-
-                    if chat_id in temp_Client:
-
-                        del temp_Client[chat_id]
+                    entry = temp_Client.pop(chat_id, None)
+                    client = (entry or {}).get("client")
+                    if client is not None:
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            pass
 
                 if os.path.isfile(f"sessions/{chat_id}.session"):
 
@@ -745,11 +786,13 @@ async def call(c, call):
 
                 async with lock:
 
-                    await temp_Client[chat_id]["client"].disconnect()
-
-                    if chat_id in temp_Client:
-
-                        del temp_Client[chat_id]
+                    entry = temp_Client.pop(chat_id, None)
+                    client = (entry or {}).get("client")
+                    if client is not None:
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            pass
 
                 if os.path.isfile(f"sessions/{chat_id}.session"):
 
@@ -777,11 +820,13 @@ async def call(c, call):
 
                 async with lock:
 
-                    await temp_Client[chat_id]["client"].disconnect()
-
-                    if chat_id in temp_Client:
-
-                        del temp_Client[chat_id]
+                    entry = temp_Client.pop(chat_id, None)
+                    client = (entry or {}).get("client")
+                    if client is not None:
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            pass
 
                 if os.path.isfile(f"sessions/{chat_id}.session"):
 
@@ -793,11 +838,13 @@ async def call(c, call):
 
                 async with lock:
 
-                    await temp_Client[chat_id]["client"].disconnect()
-
-                    if chat_id in temp_Client:
-
-                        del temp_Client[chat_id]
+                    entry = temp_Client.pop(chat_id, None)
+                    client = (entry or {}).get("client")
+                    if client is not None:
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            pass
 
                 if os.path.isfile(f"sessions/{chat_id}.session"):
 
@@ -1354,7 +1401,7 @@ async def call(c, call):
     elif data == "Back":
 
         await app.edit_message_text(chat_id, m_id, f"""**╭─────────────────────────╮
-│   🌟 سلام عزیز {html.escape(m.chat.first_name)} 🌟   │
+│   🌟 سلام عزیز {html.escape(call.from_user.first_name or "")} 🌟   │
 │ 🎉 به خوش آمدید 🎉 │
 ╰─────────────────────────╯
 
@@ -1499,13 +1546,7 @@ async def update(c, m):
 
                 mess = await app.edit_message_text(chat_id, mess.id, "در حال فعالسازی سلف...\n(ممکن است چند لحظه طول بکشد)")
 
-                if not os.path.isdir(f"selfs/self-{m.chat.id}"):
-
-                    os.mkdir(f"selfs/self-{m.chat.id}")
-
-                    with zipfile.ZipFile("source/Self.zip", "r") as extract:
-
-                        extract.extractall(f"selfs/self-{m.chat.id}")
+                install_self(m.chat.id)
 
                 # اجرای فرآیند سلف با بررسی خطا
                 try:
@@ -1625,11 +1666,13 @@ async def update(c, m):
 
                 async with lock:
 
-                    await temp_Client[chat_id]["client"].disconnect()
-
-                    if chat_id in temp_Client:
-
-                        del temp_Client[chat_id]
+                    entry = temp_Client.pop(chat_id, None)
+                    client = (entry or {}).get("client")
+                    if client is not None:
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            pass
 
                 if os.path.isfile(f"sessions/{chat_id}.session"):
 
@@ -1641,11 +1684,13 @@ async def update(c, m):
 
                 async with lock:
 
-                    await temp_Client[chat_id]["client"].disconnect()
-
-                    if chat_id in temp_Client:
-
-                        del temp_Client[chat_id]
+                    entry = temp_Client.pop(chat_id, None)
+                    client = (entry or {}).get("client")
+                    if client is not None:
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            pass
 
                 if os.path.isfile(f"sessions/{chat_id}.session"):
 
@@ -1671,6 +1716,26 @@ async def update(c, m):
 
         try:
 
+            if chat_id not in temp_Client or "client" not in temp_Client[chat_id]:
+
+                await app.edit_message_text(chat_id, mess.id, "نشست ورود منقضی شده. دوباره از خرید سلف وارد شوید.", reply_markup=InlineKeyboardMarkup(
+
+                    [
+
+                        [
+
+                            InlineKeyboardButton(text="برگشت", callback_data="Back")
+
+                        ]
+
+                    ]
+
+                ))
+
+                update_data(f"UPDATE user SET step = 'none' WHERE id = '{m.chat.id}' LIMIT 1")
+
+                return
+
             async with lock:
 
                 await temp_Client[chat_id]["client"].check_password(password)
@@ -1685,13 +1750,7 @@ async def update(c, m):
 
             mess = await app.edit_message_text(chat_id, mess.id, "در حال فعالسازی سلف...\n(ممکن است چند لحظه طول بکشد)")
 
-            if not os.path.isdir(f"selfs/self-{m.chat.id}"):
-
-                os.mkdir(f"selfs/self-{m.chat.id}")
-
-                with zipfile.ZipFile("source/Self.zip", "r") as extract:
-
-                    extract.extractall(f"selfs/self-{m.chat.id}")
+            install_self(m.chat.id)
 
             # اجرای فرآیند سلف با بررسی خطا (نمونه دوم)
             try:
@@ -1787,11 +1846,13 @@ async def update(c, m):
 
             async with lock:
 
-                await temp_Client[chat_id]["client"].disconnect()
-
-                if chat_id in temp_Client:
-
-                    del temp_Client[chat_id]
+                entry = temp_Client.pop(chat_id, None)
+                client = (entry or {}).get("client")
+                if client is not None:
+                    try:
+                        await client.disconnect()
+                    except Exception:
+                        pass
 
             if os.path.isfile(f"sessions/{chat_id}.session"):
 
