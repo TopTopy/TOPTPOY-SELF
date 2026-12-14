@@ -216,6 +216,12 @@ def register_user_panel(bot, get_client, can_access):
             if cmd == "en":
                 text, kb = ltmpanel.build_enemy_submenu(owner, uid, ctx)
                 return await show(text, kb)
+            if cmd == "tl":
+                text, kb = ltmpanel.build_tools_submenu(owner, uid, ctx)
+                return await show(text, kb)
+            if cmd == "mk":
+                text, kb = ltmpanel.build_shop_submenu(owner, uid, ctx)
+                return await show(text, kb)
             if cmd == "acc":
                 text, kb = ltmpanel.build_account_page(owner, uid, ctx)
                 return await show(text, kb)

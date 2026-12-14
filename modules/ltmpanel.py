@@ -335,10 +335,7 @@ def _expire_text(owner) -> str:
 
 
 def _self_total_pages() -> int:
-    import math
-    # صفحه ۱ و ۲ و ۳ اختصاصی + صفحات باقی‌مانده از SELF_MENU_ORDER
-    rest = max(0, math.ceil(len(SELF_MENU_ORDER) / SELF_ITEMS_PER_PAGE)) if SELF_MENU_ORDER else 0
-    return 3 + rest
+    return 5
 
 
 def build_self_settings_menu(owner, uid, ctx=0):
@@ -444,38 +441,51 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه 3 از {total}"
         return text, kb
 
-    # صفحه ۴ به بعد از SELF_MENU_ORDER
-    rest_page = page - 3
-    start_i = (rest_page - 1) * SELF_ITEMS_PER_PAGE
-    chunk = SELF_MENU_ORDER[start_i:start_i + SELF_ITEMS_PER_PAGE]
-    kb = []
-    row = []
-    for fid in chunk:
-        f = FEATURES.get(fid)
-        if not f:
-            continue
-        src_page = f.get("page", "p1")
-        label = re.sub(r'^[^\w؀-ۿ]+', '', f.get("label", fid)).strip() or fid
-        on = f.get("kind") == "toggle" and _is_on(uid, ctx, fid)
-        color = "g" if on else "b"
-        if on:
-            label = "● " + label
-        row.append(_btn(label, up._cb(owner, "desc", fid, src_page, ctx), color))
-        if len(row) == 2:
-            kb.append(row)
-            row = []
-    if row:
-        kb.append(row)
+    if page == 4:
+        def _tog(fid, title):
+            on = _is_on(uid, ctx, fid)
+            return _btn(("● " if on else "") + title,
+                        up._cb(owner, "desc", fid, "p4", ctx), "g" if on else "b")
 
-    prev_p = page - 1 if page > 1 else total
-    next_p = page + 1 if page < total else 1
+        kb = [
+            [_tog("word_filter", "فیلتر کلمات"), _tog("anti_login", "آنتی‌لاگین")],
+            [
+                _btn("دوست", up._cb(owner, "desc", "friend", "p4", ctx), "b"),
+                _btn("رصد", up._cb(owner, "desc", "watch", "p4", ctx), "b"),
+            ],
+            [
+                _btn("خواندن همه", up._cb(owner, "desc", "read_all", "p2", ctx), "b"),
+                _btn("خوش‌آمدگویی", up._cb(owner, "desc", "welcome", "p4", ctx), "b"),
+            ],
+            [_btn("ابزار", up._cb(owner, "tl", "", "", ctx), "b")],
+        ]
+        kb.append([
+            _btn("قبلی", up._cb(owner, "sp", "3", "", ctx), "b"),
+            _btn(f"4/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
+            _btn("بعدی", up._cb(owner, "sp", "5", "", ctx), "b"),
+        ])
+        kb.append([_btn("بازگشت", up._cb(owner, "mn", "", "", ctx), "r")])
+        text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه 4 از {total}"
+        return text, kb
+
+    kb = [
+        [
+            _btn("ارز و طلا", up._cb(owner, "desc", "rates", "p5", ctx), "b"),
+            _btn("کریپتو", up._cb(owner, "desc", "crypto", "p5", ctx), "b"),
+        ],
+        [_btn("فروشگاه", up._cb(owner, "mk", "", "", ctx), "b")],
+        [
+            _btn("حالت متن", up._cb(owner, "desc", "textmode", "p6", ctx), "b"),
+            _btn("سرگرمی ویرایشی", up._cb(owner, "desc", "fun_edit", "p6", ctx), "b"),
+        ],
+    ]
     kb.append([
-        _btn("قبلی", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
-        _btn(f"{page}/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
-        _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
+        _btn("قبلی", up._cb(owner, "sp", "4", "", ctx), "b"),
+        _btn(f"5/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
+        _btn("بعدی", up._cb(owner, "sp", "1", "", ctx), "b"),
     ])
     kb.append([_btn("بازگشت", up._cb(owner, "mn", "", "", ctx), "r")])
-    text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه {page} از {total}"
+    text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه 5 از {total}"
     return text, kb
 
 
@@ -557,6 +567,39 @@ def build_enemy_submenu(owner, uid, ctx=0):
         [_btn("🔙 بازگشت", up._cb(owner, "sp", "3", "", ctx), "r")],
     ]
     text = BANNER_TEXT + "**انمی**\n\nسکوت و دشمن."
+    return text, kb
+
+
+def build_tools_submenu(owner, uid, ctx=0):
+    kb = [
+        [
+            _btn("ماشین حساب", up._cb(owner, "desc", "calc", "p5", ctx), "b"),
+            _btn("آب‌وهوا", up._cb(owner, "desc", "weather", "p5", ctx), "b"),
+        ],
+        [
+            _btn("ترجمه", up._cb(owner, "desc", "translate", "p5", ctx), "b"),
+            _btn("اخبار", up._cb(owner, "desc", "news", "p5", ctx), "b"),
+        ],
+        [
+            _btn("دانلود استوری", up._cb(owner, "desc", "story", "p5", ctx), "b"),
+            _btn("لیست ها", up._cb(owner, "desc", "stats", "p5", ctx), "b"),
+        ],
+        [_btn("🔙 بازگشت", up._cb(owner, "sp", "4", "", ctx), "r")],
+    ]
+    text = BANNER_TEXT + "**ابزار**\n\nماشین حساب، آب‌وهوا، ترجمه، اخبار، استوری و لیست‌ها."
+    return text, kb
+
+
+def build_shop_submenu(owner, uid, ctx=0):
+    kb = [
+        [
+            _btn("ولت", up._cb(owner, "desc", "wallet", "p5", ctx), "b"),
+            _btn("گیفت تلگرام", up._cb(owner, "desc", "gifts", "p5", ctx), "b"),
+        ],
+        [_btn("دیجی‌کالا", up._cb(owner, "desc", "digikala", "p5", ctx), "b")],
+        [_btn("🔙 بازگشت", up._cb(owner, "sp", "5", "", ctx), "r")],
+    ]
+    text = BANNER_TEXT + "**فروشگاه**\n\nولت، گیفت و دیجی‌کالا."
     return text, kb
 
 
