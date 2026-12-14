@@ -20,7 +20,7 @@ _PAGE_FEATURES = {
     2: "joinqueue autodelete tabchi first_comment stay_online fake_action react_channels react_chat",
     3: "anti_delete anti_edit pm_lock force_join feed_cat meow fish catch fridge autobat mute enemy",
     4: "word_filter anti_login friend watch read_all welcome calc weather translate news story stats",
-    5: "rates crypto textmode fun_edit",
+    5: "rates crypto textmode fun_edit wallet gifts digikala",
 }
 # اگر subN.mp4 / subN.gif نباشد
 _PAGE_DEFAULTS = {1: "clock", 2: "automation", 3: "meow", 4: "guard", 5: "tools"}
