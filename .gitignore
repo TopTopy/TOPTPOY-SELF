@@ -1,8 +1,8 @@
-__pycache__/
-*.py[cod]
 sessions/
-settings/
+selfs/
+__pycache__/
+*.pyc
+.env
+data/
 *.session
-bot_config.json
-config.local.json
-*.log
+*.session-journal
