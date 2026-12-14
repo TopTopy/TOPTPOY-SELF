@@ -75,7 +75,7 @@ def _mysql_to_pg(sql: str, *, helper: bool = False) -> str:
     # strip mysql charset clauses
     s = re.sub(r"\s*default\s+charset\s*=\s*\w+", "", s, flags=re.I)
     s = re.sub(r"\s*engine\s*=\s*\w+", "", s, flags=re.I)
-    # INSERT INTO bot() VALUES() -> INSERT INTO bot (status) VALUES ('ON') ON CONFLICT DO NOTHING style later
+    # INSERT INTO bot() VALUES() -> INSERT INTO bot DEFAULT VALUES
     s = re.sub(
         r"INSERT\s+INTO\s+(\w+)\s*\(\s*\)\s*VALUES\s*\(\s*\)",
         lambda m: f"INSERT INTO {m.group(1)} DEFAULT VALUES",
@@ -88,8 +88,19 @@ def _mysql_to_pg(sql: str, *, helper: bool = False) -> str:
         # prefix known helper tables
         for t in ("ownerlist", "adminlist", "user"):
             s = re.sub(rf"\b{t}\b", f"helper_{t}", s, count=0)
-            # avoid double prefix
         s = s.replace("helper_helper_", "helper_")
+    # `user` is reserved in PostgreSQL; quote it only as a table name.
+    # Runs after the helper prefix so helper_user is left alone, and
+    # string literals like step = 'userblock' are not touched.
+    s = re.sub(
+        r"\b((?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|FROM|JOIN|INTO|UPDATE|TABLE))\s+user\b",
+        lambda m: m.group(1) + ' "user"',
+        s,
+        flags=re.I,
+    )
+    # MySQL allows LIMIT on UPDATE/DELETE; PostgreSQL does not.
+    if re.match(r"\s*(UPDATE|DELETE)\b", s, re.I):
+        s = re.sub(r"\s+LIMIT\s+\d+\s*;?\s*$", "", s, flags=re.I)
     return s
 
 
