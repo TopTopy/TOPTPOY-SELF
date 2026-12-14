@@ -204,6 +204,12 @@ def register_user_panel(bot, get_client, can_access):
                     page = 1
                 text, kb = ltmpanel.build_self_manager_menu(owner, uid, ctx, page=page)
                 return await show(text, kb)
+            if cmd == "ax":
+                text, kb = ltmpanel.build_action_submenu(owner, uid, ctx)
+                return await show(text, kb)
+            if cmd == "rx":
+                text, kb = ltmpanel.build_react_submenu(owner, uid, ctx)
+                return await show(text, kb)
             if cmd == "acc":
                 text, kb = ltmpanel.build_account_page(owner, uid, ctx)
                 return await show(text, kb)

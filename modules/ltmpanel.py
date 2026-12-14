@@ -301,14 +301,20 @@ SELF_ITEMS_PER_PAGE = 8
 
 # صفحه ۱ چیدمان اختصاصی؛ بقیه قابلیت‌ها از صفحه ۲ به بعد
 SELF_PAGE1_EXTRA = []  # رزرو
+# آیتم‌هایی که در صفحه ۲ چیدمان اختصاصی دارند (از لیست خودکار حذف می‌شوند)
+SELF_PAGE2_IDS = {
+    "stay_online", "fake_action", "action_mode",
+    "joinqueue", "autodelete",
+    "react_chat", "react_channels",
+    "tabchi", "first_comment",
+}
+
 SELF_MENU_ORDER = [
-    # صفحه ۲: آنلاین ماندن و فیک اکشن اول؛ بعد بقیه
-    "stay_online", "fake_action",
-    "react_chat", "react_channels", "read_all", "autodelete",
-    "joinqueue", "tabchi",
+    # صفحه ۳ به بعد (صفحه ۲ چیدمان دستی دارد)
+    "read_all",
     "meow", "fish", "fridge", "catch", "autobat", "feed_cat",
     "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
-    "anti_login", "first_comment", "enemy", "friend", "mute", "watch",
+    "anti_login", "enemy", "friend", "mute", "watch",
     "welcome",
     "calc", "weather", "rates", "crypto", "wallet", "gifts", "digikala", "translate", "news", "stats", "story",
     "textmode", "fun_edit",
@@ -333,9 +339,9 @@ def _expire_text(owner) -> str:
 
 def _self_total_pages() -> int:
     import math
-    # صفحه ۱ اختصاصی + صفحات باقی‌مانده از SELF_MENU_ORDER
-    rest = max(1, math.ceil(len(SELF_MENU_ORDER) / SELF_ITEMS_PER_PAGE)) if SELF_MENU_ORDER else 0
-    return 1 + rest
+    # صفحه ۱ + صفحه ۲ اختصاصی + صفحات باقی‌مانده از SELF_MENU_ORDER
+    rest = max(0, math.ceil(len(SELF_MENU_ORDER) / SELF_ITEMS_PER_PAGE)) if SELF_MENU_ORDER else 0
+    return 2 + rest
 
 
 def build_self_settings_menu(owner, uid, ctx=0):
@@ -351,7 +357,7 @@ def build_self_settings_menu(owner, uid, ctx=0):
 
 
 def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
-    """هاب زون‌ها. صفحه ۲ به بعد لیست فشرده همه قابلیت‌هاست."""
+    """هاب مدیریت سلف. صفحه ۱ و ۲ چیدمان اختصاصی؛ بقیه از SELF_MENU_ORDER."""
     try:
         page = int(page)
     except Exception:
@@ -383,7 +389,43 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         text = BANNER_TEXT + "**مدیریت سلف**\nیکی را انتخاب کن:"
         return text, kb
 
-    rest_page = page - 1
+    if page == 2:
+        # ردیف ۱: دکمه بزرگ اکشن
+        # ردیف ۲: جوین خودکار | حذف خودکار
+        # ردیف ۳: دکمه بزرگ ری‌اکشن
+        # ردیف ۴: تبچی | کامنت اول
+        so_on = _is_on(uid, ctx, "stay_online")
+        ad_on = _is_on(uid, ctx, "autodelete")
+        rc_on = _is_on(uid, ctx, "react_chat")
+        rch_on = _is_on(uid, ctx, "react_channels")
+        kb = [
+            [_btn("⚡ اکشن", up._cb(owner, "ax", "", "", ctx), "b")],
+            [
+                _btn("جوین خودکار", up._cb(owner, "desc", "joinqueue", "p2", ctx), "b"),
+                _btn(("● " if ad_on else "") + "حذف خودکار",
+                     up._cb(owner, "desc", "autodelete", "p2", ctx), "g" if ad_on else "b"),
+            ],
+            [_btn("😊 ری‌اکشن", up._cb(owner, "rx", "", "", ctx), "b")],
+            [
+                _btn("تبچی", up._cb(owner, "desc", "tabchi", "p2", ctx), "b"),
+                _btn(("● " if _is_on(uid, ctx, "first_comment") else "") + "کامنت اول",
+                     up._cb(owner, "desc", "first_comment", "p2", ctx),
+                     "g" if _is_on(uid, ctx, "first_comment") else "b"),
+            ],
+        ]
+        prev_p = 1
+        next_p = 3 if total >= 3 else 1
+        kb.append([
+            _btn("قبلی", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
+            _btn(f"2/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
+            _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
+        ])
+        kb.append([_btn("بازگشت", up._cb(owner, "mn", "", "", ctx), "r")])
+        text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه 2 از {total}"
+        return text, kb
+
+    # صفحه ۳ به بعد از SELF_MENU_ORDER
+    rest_page = page - 2  # 1-based index into remaining pages
     start_i = (rest_page - 1) * SELF_ITEMS_PER_PAGE
     chunk = SELF_MENU_ORDER[start_i:start_i + SELF_ITEMS_PER_PAGE]
     kb = []
@@ -394,7 +436,6 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
             continue
         src_page = f.get("page", "p1")
         label = re.sub(r'^[^\w؀-ۿ]+', '', f.get("label", fid)).strip() or fid
-        # سبز فقط وقتی toggle روشن است؛ وگرنه آبی (نه همه سبز)
         on = f.get("kind") == "toggle" and _is_on(uid, ctx, fid)
         color = "g" if on else "b"
         if on:
@@ -416,6 +457,49 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
     kb.append([_btn("بازگشت", up._cb(owner, "mn", "", "", ctx), "r")])
     text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه {page} از {total}"
     return text, kb
+
+
+def build_action_submenu(owner, uid, ctx=0):
+    """زیرمنوی اکشن: آنلاین ماندن | فیک اکشن + بازگشت."""
+    so_on = _is_on(uid, ctx, "stay_online")
+    kb = [
+        [
+            _btn(("● " if so_on else "") + "آنلاین ماندن",
+                 up._cb(owner, "desc", "stay_online", "p2", ctx), "g" if so_on else "b"),
+            _btn("فیک اکشن", up._cb(owner, "desc", "fake_action", "p2", ctx), "b"),
+        ],
+        [_btn("🔙 بازگشت", up._cb(owner, "sp", "2", "", ctx), "r")],
+    ]
+    text = BANNER_TEXT + (
+        "⚡ **اکشن**\n\n"
+        "• **آنلاین ماندن:** اکانت همیشه آنلاین دیده می‌شود.\n"
+        "• **فیک اکشن:** وضعیت ساختگی (تایپ/ویس/...) در چت."
+    )
+    return text, kb
+
+
+def build_react_submenu(owner, uid, ctx=0):
+    """زیرمنوی ری‌اکشن: کانال | پیوی + بازگشت."""
+    rc_on = _is_on(uid, ctx, "react_chat")
+    rch_on = _is_on(uid, ctx, "react_channels")
+    kb = [
+        [
+            _btn(("● " if rch_on else "") + "ری‌اکشن کانال",
+                 up._cb(owner, "desc", "react_channels", "p2", ctx), "g" if rch_on else "b"),
+            _btn(("● " if rc_on else "") + "ری‌اکشن پیوی",
+                 up._cb(owner, "desc", "react_chat", "p2", ctx), "g" if rc_on else "b"),
+        ],
+        [_btn("🔙 بازگشت", up._cb(owner, "sp", "2", "", ctx), "r")],
+    ]
+    text = BANNER_TEXT + (
+        "😊 **ری‌اکشن**\n\n"
+        "• **ری‌اکشن کانال:** واکنش خودکار در کانال‌های انتخابی.\n"
+        "• **ری‌اکشن پیوی:** واکنش خودکار به پیام‌های پیوی."
+    )
+    return text, kb
+
+
+ext, kb
 
 
 def build_page(owner, uid, ctx, key):
@@ -504,8 +588,12 @@ def build_feature_page(owner, uid, ctx, feat_id, page):
     for label, cmd, a, b in f.get("nav", []):
         kb.append([_btn(label, up._cb(owner, cmd, a, b, ctx), "b")])
 
-    # بازگشت به صفحه ۲ مدیریت سلف (جایی که آنلاین/فیک هستند)
+    # بازگشت منطقی به زیرمنو یا صفحه ۲
     if feat_id in ("stay_online", "fake_action", "action_mode"):
+        back = up._cb(owner, "ax", "", "", ctx)
+    elif feat_id in ("react_chat", "react_channels"):
+        back = up._cb(owner, "rx", "", "", ctx)
+    elif feat_id in ("joinqueue", "autodelete", "tabchi", "first_comment"):
         back = up._cb(owner, "sp", "2", "", ctx)
     else:
         back = up._cb(owner, "sm", "", "", ctx)
