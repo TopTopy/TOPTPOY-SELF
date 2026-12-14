@@ -10,7 +10,7 @@ from telethon import Button, types
 
 up = sys.modules["modules.userpanel"]
 from modules import extras
-from modules import edit_guard
+from modules import edit_guard, panel_gif
 from modules.show import get_show_mode, set_show_mode
 from modules.clock import (is_active as clock_is_active, FONT_NAMES, get_font, set_font,
                            get_bio_font, set_bio_font, font_sample)
@@ -808,8 +808,16 @@ async def prefetch(client, uid, owner=None):
 
 async def _edit(ev, text, kb):
     """ویرایش متن و دکمه‌ها. مدیا عوض نمی‌شود تا FloodWait نگیرد."""
+    # فقط اگر دکمه‌ی قابلیت فایل گیف خودش را داشته باشد مدیا عوض می‌شود
+    media, gif_key, slot = None, None, None
+    parts = (getattr(ev, "data", None) or b"").decode("utf-8", "ignore").split("|")
+    if len(parts) >= 4 and parts[2] in ("desc", "tog"):
+        slot = edit_guard.edit_key_for_event(ev)
+        media, gif_key = await panel_gif.prepare(ev, slot, parts[2], parts[3])
     status, info = await edit_guard.edit_callback(
-        ev, text, buttons=kb, link_preview=False, tag="ltmpanel")
+        ev, text, buttons=kb, file=media, link_preview=False, tag="ltmpanel")
+    if status == edit_guard.OK:
+        panel_gif.commit(slot, gif_key)
     if status == edit_guard.ERROR:
         print(f"[!] [LTMPANEL] edit error: {type(info).__name__}: {info}")
     return status

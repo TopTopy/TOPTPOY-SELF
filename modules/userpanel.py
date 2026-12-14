@@ -7,7 +7,7 @@ from telethon import events, Button
 from telethon.errors import MessageNotModifiedError
 
 from modules.utils import load_json_setting, save_json_setting
-from modules import edit_guard
+from modules import edit_guard, panel_gif
 from modules.show import get_show_mode, set_show_mode
 from modules.clock import (
     start as clock_start, stop as clock_stop, is_active as clock_is_active,
@@ -97,7 +97,6 @@ def fridge_active_chats(uid: int) -> list:
 def catch_active_chats(uid: int) -> list:
     return [c for c, d in get_catch_cfg(uid).items() if isinstance(d, dict) and d.get("status")]
 
-_LAST_PANEL_GIF = {}
 
 
 async def _edit(ev, text: str, kb, bot=None, media_key=None, media=None):
@@ -112,6 +111,8 @@ async def _edit(ev, text: str, kb, bot=None, media_key=None, media=None):
     status, info = await edit_guard.edit_callback(
         ev, text, buttons=kb, file=media, link_preview=False, tag="userpanel")
     if status == edit_guard.ERROR and media is not None:
+        if "FileReference" in type(info).__name__ or "FileId" in type(info).__name__:
+            panel_gif.forget(None)
         status, info = await edit_guard.edit_callback(
             ev, text, buttons=kb, file=None, link_preview=False, tag="userpanel")
     if status == edit_guard.ERROR:
@@ -181,17 +182,11 @@ def register_user_panel(bot, get_client, can_access):
                 return
 
             async def show(text, kb, toast=None, alert=False):
-                from modules.anime_media import media_for_send, panel_media_key, remember_telegram_media
-                key = panel_media_key(cmd, a, b)
                 slot = edit_guard.edit_key_for_event(ev)
-                media = None
-                if key and _LAST_PANEL_GIF.get(slot) != key:
-                    media = await media_for_send(key)
+                media, gif_key = await panel_gif.prepare(ev, slot, cmd, a)
                 status, info = await _edit(ev, text, kb, bot=bot, media=media)
-                if key and status == edit_guard.OK:
-                    _LAST_PANEL_GIF[slot] = key
-                    if media is not None:
-                        remember_telegram_media(key, info)
+                if status == edit_guard.OK:
+                    panel_gif.commit(slot, gif_key)
                 if status in (edit_guard.THROTTLED, edit_guard.FLOOD):
                     return await ev.answer()
                 if toast is None: await ev.answer()
