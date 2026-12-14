@@ -21,3 +21,13 @@ jdatetime
 countryinfo
 CurrencyConverter
 pyromod
+translate
+aiofiles
+ffmpeg-python
+IMDbPY
+psutil
+pyPrivnote
+pySmartDL
+pymediainfo
+thisapidoesnotexist
+uptime
