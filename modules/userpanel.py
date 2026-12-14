@@ -183,9 +183,7 @@ def register_user_panel(bot, get_client, can_access):
             async def show(text, kb, toast=None, alert=False):
                 from modules.anime_media import media_for_send, panel_media_key, remember_telegram_media
                 key = panel_media_key(cmd, a, b)
-                query = getattr(ev, "query", None)
-                mid = getattr(query, "msg_id", None) if query is not None else None
-                slot = (getattr(ev, "chat_id", None), mid or getattr(ev, "message_id", None))
+                slot = edit_guard.edit_key_for_event(ev)
                 media = None
                 if key and _LAST_PANEL_GIF.get(slot) != key:
                     media = await media_for_send(key)

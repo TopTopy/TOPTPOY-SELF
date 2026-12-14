@@ -61,7 +61,7 @@ def edit_key_for_event(ev) -> tuple:
     query = getattr(ev, "query", None)
     inline_id = getattr(query, "msg_id", None) if query is not None else None
     if inline_id is not None and not isinstance(inline_id, int):
-        return ("inline", repr(inline_id))
+        return ("inline", bytes(inline_id) if hasattr(inline_id, "_bytes") else repr(inline_id))
     if inline_id is not None:
         return ("message", getattr(ev, "chat_id", None), inline_id)
     return ("message", getattr(ev, "chat_id", None),
