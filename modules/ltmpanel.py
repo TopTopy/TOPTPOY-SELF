@@ -310,14 +310,12 @@ SELF_PAGE2_IDS = {
 }
 
 SELF_MENU_ORDER = [
-    # صفحه ۳ به بعد (صفحه ۲ چیدمان دستی دارد)
-    "read_all",
-    "meow", "fish", "fridge", "catch", "autobat", "feed_cat",
-    "anti_delete", "anti_edit", "pm_lock", "word_filter", "force_join",
-    "anti_login", "enemy", "friend", "mute", "watch",
-    "welcome",
-    "calc", "weather", "rates", "crypto", "wallet", "gifts", "digikala", "translate", "news", "stats", "story",
-    "textmode", "fun_edit",
+    "read_all", "welcome",
+    "pm_lock", "word_filter", "force_join", "anti_login",
+    "enemy", "friend", "mute", "watch",
+    "calc", "weather", "rates", "crypto",
+    "wallet", "gifts", "digikala", "translate",
+    "news", "stats", "story", "textmode", "fun_edit",
 ]
 
 
@@ -339,9 +337,9 @@ def _expire_text(owner) -> str:
 
 def _self_total_pages() -> int:
     import math
-    # صفحه ۱ + صفحه ۲ اختصاصی + صفحات باقی‌مانده از SELF_MENU_ORDER
+    # صفحه ۱ و ۲ و ۳ اختصاصی + صفحات باقی‌مانده از SELF_MENU_ORDER
     rest = max(0, math.ceil(len(SELF_MENU_ORDER) / SELF_ITEMS_PER_PAGE)) if SELF_MENU_ORDER else 0
-    return 2 + rest
+    return 3 + rest
 
 
 def build_self_settings_menu(owner, uid, ctx=0):
@@ -399,13 +397,13 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         rc_on = _is_on(uid, ctx, "react_chat")
         rch_on = _is_on(uid, ctx, "react_channels")
         kb = [
-            [_btn("⚡ اکشن", up._cb(owner, "ax", "", "", ctx), "b")],
+            [_btn("اکشن", up._cb(owner, "ax", "", "", ctx), "b")],
             [
                 _btn("جوین خودکار", up._cb(owner, "desc", "joinqueue", "p2", ctx), "b"),
                 _btn(("● " if ad_on else "") + "حذف خودکار",
                      up._cb(owner, "desc", "autodelete", "p2", ctx), "g" if ad_on else "b"),
             ],
-            [_btn("😊 ری‌اکشن", up._cb(owner, "rx", "", "", ctx), "b")],
+            [_btn("ری‌اکشن", up._cb(owner, "rx", "", "", ctx), "b")],
             [
                 _btn("تبچی", up._cb(owner, "desc", "tabchi", "p2", ctx), "b"),
                 _btn(("● " if _is_on(uid, ctx, "first_comment") else "") + "کامنت اول",
@@ -424,8 +422,29 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه 2 از {total}"
         return text, kb
 
-    # صفحه ۳ به بعد از SELF_MENU_ORDER
-    rest_page = page - 2  # 1-based index into remaining pages
+    if page == 3:
+        def _tog(fid, title):
+            on = _is_on(uid, ctx, fid)
+            return _btn(("● " if on else "") + title,
+                        up._cb(owner, "desc", fid, "p4", ctx), "g" if on else "b")
+
+        kb = [
+            [_tog("anti_delete", "ضد حذف"), _tog("anti_edit", "ضد ویرایش")],
+            [_btn("بازی میو", up._cb(owner, "mg", "", "", ctx), "g")],
+        ]
+        prev_p = 2
+        next_p = 4 if total >= 4 else 1
+        kb.append([
+            _btn("قبلی", up._cb(owner, "sp", str(prev_p), "", ctx), "b"),
+            _btn(f"3/{total}", up._cb(owner, "noop", "", "", ctx), "b"),
+            _btn("بعدی", up._cb(owner, "sp", str(next_p), "", ctx), "b"),
+        ])
+        kb.append([_btn("بازگشت", up._cb(owner, "mn", "", "", ctx), "r")])
+        text = BANNER_TEXT + f"**مدیریت سلف**\nصفحه 3 از {total}"
+        return text, kb
+
+    # صفحه ۴ به بعد از SELF_MENU_ORDER
+    rest_page = page - 3
     start_i = (rest_page - 1) * SELF_ITEMS_PER_PAGE
     chunk = SELF_MENU_ORDER[start_i:start_i + SELF_ITEMS_PER_PAGE]
     kb = []
@@ -495,6 +514,35 @@ def build_react_submenu(owner, uid, ctx=0):
         "😊 **ری‌اکشن**\n\n"
         "• **ری‌اکشن کانال:** واکنش خودکار در کانال‌های انتخابی.\n"
         "• **ری‌اکشن پیوی:** واکنش خودکار به پیام‌های پیوی."
+    )
+    return text, kb
+
+
+def build_meow_game_submenu(owner, uid, ctx=0):
+    """بازی‌های میویی داخل یک دکمه."""
+    items = (
+        ("feed_cat", "پیشی"),
+        ("meow", "میو"),
+        ("fish", "ماهی"),
+        ("catch", "نجات گربه"),
+        ("fridge", "یخچال"),
+        ("autobat", "شکار خفاش"),
+    )
+    kb, row = [], []
+    for fid, title in items:
+        f = FEATURES.get(fid, {})
+        on = f.get("kind") == "toggle" and _is_on(uid, ctx, fid)
+        row.append(_btn(("● " if on else "") + title,
+                         up._cb(owner, "desc", fid, "p3", ctx), "g" if on else "b"))
+        if len(row) == 2:
+            kb.append(row)
+            row = []
+    if row:
+        kb.append(row)
+    kb.append([_btn("🔙 بازگشت", up._cb(owner, "sp", "3", "", ctx), "r")])
+    text = BANNER_TEXT + (
+        "**بازی میو**\n\n"
+        "پیشی، میو، ماهی، نجات گربه، یخچال و شکار خفاش."
     )
     return text, kb
 

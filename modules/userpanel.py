@@ -210,6 +210,9 @@ def register_user_panel(bot, get_client, can_access):
             if cmd == "rx":
                 text, kb = ltmpanel.build_react_submenu(owner, uid, ctx)
                 return await show(text, kb)
+            if cmd == "mg":
+                text, kb = ltmpanel.build_meow_game_submenu(owner, uid, ctx)
+                return await show(text, kb)
             if cmd == "acc":
                 text, kb = ltmpanel.build_account_page(owner, uid, ctx)
                 return await show(text, kb)
