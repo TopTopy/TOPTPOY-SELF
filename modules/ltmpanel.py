@@ -311,8 +311,7 @@ SELF_PAGE2_IDS = {
 
 SELF_MENU_ORDER = [
     "read_all", "welcome",
-    "pm_lock", "word_filter", "force_join", "anti_login",
-    "enemy", "friend", "mute", "watch",
+    "word_filter", "anti_login", "friend", "watch",
     "calc", "weather", "rates", "crypto",
     "wallet", "gifts", "digikala", "translate",
     "news", "stats", "story", "textmode", "fun_edit",
@@ -431,6 +430,8 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
         kb = [
             [_tog("anti_delete", "ضد حذف"), _tog("anti_edit", "ضد ویرایش")],
             [_btn("بازی میو", up._cb(owner, "mg", "", "", ctx), "g")],
+            [_tog("pm_lock", "قفل پیوی"), _tog("force_join", "عضویت اجباری")],
+            [_btn("انمی", up._cb(owner, "en", "", "", ctx), "r")],
         ]
         prev_p = 2
         next_p = 4 if total >= 4 else 1
@@ -544,6 +545,18 @@ def build_meow_game_submenu(owner, uid, ctx=0):
         "**بازی میو**\n\n"
         "پیشی، میو، ماهی، نجات گربه، یخچال و شکار خفاش."
     )
+    return text, kb
+
+
+def build_enemy_submenu(owner, uid, ctx=0):
+    kb = [
+        [
+            _btn("سکوت", up._cb(owner, "desc", "mute", "p4", ctx), "b"),
+            _btn("دشمن", up._cb(owner, "desc", "enemy", "p4", ctx), "b"),
+        ],
+        [_btn("🔙 بازگشت", up._cb(owner, "sp", "3", "", ctx), "r")],
+    ]
+    text = BANNER_TEXT + "**انمی**\n\nسکوت و دشمن."
     return text, kb
 
 
