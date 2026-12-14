@@ -57,7 +57,7 @@ async def update(c, m):
   
 fahelp1 = """
 ╭──────────────────────────────────╮
-│    🌐  دستورات سراسری و شخصی     │
+│  🌐 دستورات سراسری و شخصی (۱/۲)  │
 ╰──────────────────────────────────╯
 
 ┌─────────── 🔧 مدیریت کاربران ───────────┐
@@ -143,125 +143,91 @@ fahelp1 = """
 │ ⚡ اسپم متن سریع                       │
 │ ➤ `.fastspam` ◄ (NUM TEXT)            │
 └────────────────────────────────────────┘
+"""
+
+fahelp1b = """
+╭──────────────────────────────────╮
+│  🌐 دستورات سراسری و شخصی (۲/۲)  │
+╰──────────────────────────────────╯
 
 ┌────────── ⏰ زمان‌بندی ها ──────────┐
-│                                        │
 │ 🥇 فعال کردن کامنت اول                  │
 │ ➤ `.firstcom` ◄ (on OR off)           │
-│                                        │
 │ 📝 تنظیم متن کامنت اول                 │
 │ ➤ `.first_message` ◄ (TEXT) (Reply)   │
-│                                        │
 │ 🕐 تنظیم زمان ارسال خودکار متن         │
 │ ➤ `.text_time` ◄ (HH:MM)              │
-│                                        │
 │ 🕑 تنظیم زمان ارسال خودکار عکس         │
 │ ➤ `.photo_time` ◄ (HH:MM)             │
-│                                        │
 │ 📄 تنظیم متن ارسال خودکار              │
 │ ➤ `.text_send_time` ◄ (TEXT) (Reply)  │
-│                                        │
 │ 🖼️ تنظیم عکس ارسال خودکار             │
 │ ➤ `.photo_send_time` ◄ (Reply)        │
 └────────────────────────────────────────┘
-
 ┌───────── 🎤 پاسخ خودکار ─────────┐
-│                                        │
 │ 🔄 فعال/غیرفعال پاسخ خودکار            │
 │ ➤ `.answer` ◄ (on OR off)             │
-│                                        │
 │ ➕ تنظیم سوال و جواب                   │
 │ ➤ `.addan` ◄ (Question:Answer)        │
-│                                        │
 │ ➖ حذف یک سوال جواب                    │
 │ ➤ `.delan` ◄ (Answer)                 │
-│                                        │
 │ 📋 مشاهده لیست سوال‌ها                 │
 │ ➤ `.anlist`                           │
-│                                        │
 │ 🗑️ پاکسازی لیست پاسخ خودکار           │
 │ ➤ `.anclear`                          │
 └────────────────────────────────────────┘
-
 ┌────── 🎉 خوش‌آمدگویی ──────┐
-│                                        │
 │ 🔄 فعال/غیرفعال خوش‌آمدگویی            │
 │ ➤ `.welcome` ◄ (on OR off)            │
-│                                        │
 │ ✍️ تنظیم متن خوش‌آمدگویی              │
 │ ➤ `.welcome_add` ◄ (TEXT)             │
-│                                        │
 │ 👁️ نمایش متن خوش‌آمدگویی              │
 │ ➤ `.welcome_show`                     │
-│                                        │
 │ 🔄 ریست متن خوش‌آمدگویی               │
 │ ➤ `.welcome_reset`                    │
 └────────────────────────────────────────┘
-
 ⚠️ **نکته مهم:** برای استفاده از دستورات زیر باید مالک یا ادمین گروه باشید
-
 ┌──────── 👑 مدیریت گروه ────────┐
-│                                        │
 │ 🚫 بن کاربر در گروه                    │
 │ ➤ `.ban` ◄ (ID) (Reply)               │
-│                                        │
 │ ✅ آنبن کاربر در گروه                  │
 │ ➤ `.unban` ◄ (ID) (Reply)             │
-│                                        │
 │ 🔇 سکوت کاربر در گروه                 │
 │ ➤ `.setmute` ◄ (ID) (Reply)           │
-│                                        │
 │ 🔊 حذف سکوت کاربر در گروه             │
 │ ➤ `.delmute` ◄ (ID) (Reply)           │
-│                                        │
 │ 🖼️ تنظیم عکس گروه                     │
 │ ➤ `.setchatphoto` ◄ (Reply)           │
-│                                        │
 │ 📝 تنظیم نام گروه                      │
 │ ➤ `.setchattitle` ◄ (TEXT)            │
-│                                        │
 │ 📄 تنظیم بیوگرافی گروه                │
 │ ➤ `.setchatbio` ◄ (TEXT)              │
-│                                        │
 │ 🔗 تنظیم نام کاربری گروه               │
 │ ➤ `.setchatusername` ◄ (Username)     │
-│                                        │
 │ 📌 سنجاق پیام در گروه                 │
 │ ➤ `.pin` ◄ (Reply)                    │
-│                                        │
 │ 📌 حذف سنجاق پیام در گروه             │
 │ ➤ `.unpin` ◄ (Reply)                  │
-│                                        │
 │ 🗑️ حذف همه سنجاق‌های گروه             │
 │ ➤ `.unpinall`                         │
-│                                        │
 │ 🗑️ حذف کانال                          │
 │ ➤ `.deletechannel` ◄ (Username)       │
-│                                        │
 │ 🗑️ حذف گروه                           │
 │ ➤ `.deletegroup` ◄ (Username)         │
-│                                        │
 │ 🧹 حذف همه پیام‌های کاربر در گروه      │
 │ ➤ `.delallmsguser` ◄ (Reply)          │
-│                                        │
 │ ⏱️ تنظیم زمان بین ارسال پیام (ثانیه)    │
 │ ➤ `.slowmod` ◄ (NUM)                  │
-│                                        │
 │ 🗑️ حذف تعدادی از پیام‌ها               │
 │ ➤ `.delete` ◄ (NUM)                   │
-│                                        │
 │ 👨‍💼 تگ ادمین‌های گروه                  │
 │ ➤ `.tadmin`                           │
-│                                        │
 │ 🏷️ تگ همه کاربران گروه                │
 │ ➤ `.tagall` ◄ (TEXT) (Reply)          │
-│                                        │
 │ ❌ لغو تگ کاربران گروه                 │
 │ ➤ `.cancel`                           │
-│                                        │
 │ 🗑️ پاکسازی تاریخچه                    │
 │ ➤ `.delethistory`                     │
-│                                        │
 │ 🗑️ حذف یک پیام                        │
 │ ➤ `.del` ◄ (Reply)                    │
 └────────────────────────────────────────┘
@@ -2635,113 +2601,21 @@ async def answer(client, inline_query):
                )
 
           if inline_query.query == "coinprice":
-               s = requests.get('https://api.nobitex.ir/market/stats?srcCurrency=usdt,trx,ton,btc,shib,eth,etc,usdt,ada,bch,ltc,bnb&dstCurrency=irt,rls,usdt')
-               s = s.text
-               js = json.loads(s)
-               byusdt = js['stats']['usdt-irt']['bestBuy']
-               sellusdt = js['stats']['usdt-irt']['bestSell']
-               bytrx = js['stats']['trx-irt']['bestBuy']
-               selltrx = js['stats']['trx-irt']['bestSell']
-               byton = js['stats']['ton-irt']['bestBuy']
-               sellton = js['stats']['ton-irt']['bestSell']
-               byshib = js['stats']['shib-usdt']['bestBuy']
-               sellshib = js['stats']['shib-usdt']['bestSell']
-               bybit = js['stats']['btc-usdt']['bestBuy']
-               sellbit = js['stats']['btc-usdt']['bestSell']
-               byet = js['stats']['eth-usdt']['bestBuy']
-               sellet = js['stats']['eth-usdt']['bestSell']
-               byetc = js['stats']['etc-usdt']['bestBuy']
-               selletc = js['stats']['etc-usdt']['bestSell']
-               byada = js['stats']['ada-usdt']['bestBuy']
-               sellada = js['stats']['ada-usdt']['bestSell']
-               bybch = js['stats']['bch-usdt']['bestBuy']
-               sellbch = js['stats']['bch-usdt']['bestSell']
-               byltc = js['stats']['ltc-usdt']['bestBuy']
-               sellltc = js['stats']['ltc-usdt']['bestSell']
-               bybnb = js['stats']['bnb-usdt']['bestBuy']
-               sellbnb = js['stats']['bnb-usdt']['bestSell']
-
-               coind = InlineKeyboardMarkup(
-                    [
-                         [
-                              InlineKeyboardButton("Currency", callback_data="outside"),
-                              InlineKeyboardButton("Best Buy", callback_data="outside"),
-                              InlineKeyboardButton("Best Sell", callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("USDT", callback_data="outside"),
-                              InlineKeyboardButton("☫%s" % byusdt, callback_data="outside"),
-                              InlineKeyboardButton("☫%s" % sellusdt, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("TRX", callback_data="outside"),
-                              InlineKeyboardButton("☫%s" % bytrx, callback_data="outside"),
-                              InlineKeyboardButton("☫%s" % selltrx, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("TON", callback_data="outside"),
-                              InlineKeyboardButton("☫%s" % byton, callback_data="outside"),
-                              InlineKeyboardButton("☫%s" % sellton, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("SHIB", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % byshib, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % sellshib, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("BTC", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % bybit, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % sellbit, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("ETH", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % byet, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % sellet, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("ETC", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % byetc, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % selletc, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("ADA", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % byada, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % sellada, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("BCH", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % bybch, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % sellbch, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("LTC", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % byltc, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % sellltc, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("BNB", callback_data="outside"),
-                              InlineKeyboardButton("$%s" % bybnb, callback_data="outside"),
-                              InlineKeyboardButton("$%s" % sellbnb, callback_data="outside")
-                         ],
-                         [
-                              InlineKeyboardButton("Close ×", callback_data=f'Close-{inline_query.from_user.id}')
-                         ]
-                    ]
-               )
-
+               # موقتاً غیرفعال — api.nobitex.ir از سرور Railway در دسترس نیست
                await inline_query.answer(
                     results=[
                          InlineQueryResultArticle(
-                              title="Coin price",
-                              input_message_content=InputTextMessageContent("➣ **Currency price list**"),
-                              url="https://t.me/KING_MEMBEER",
-                              description="ᴄʀɪᴛᴜs",
-                              thumb_url="https://t.me/KING_MEMBEER/33",
-                              reply_markup=coind
+                              title="Coin price (غیرفعال)",
+                              input_message_content=InputTextMessageContent(
+                                   "⚠️ **قیمت ارز موقتاً غیرفعال است.**\n"
+                                   "سرویس نوبیتکس از سرور فعلی در دسترس نیست."
+                              ),
+                              description="فعلاً غیرفعال",
                          ),
                     ],
-                    cache_time=1
+                    cache_time=30
                )
+
 
 @app.on_callback_query()
 async def call(app, call):
@@ -2905,7 +2779,18 @@ async def call(app, call):
 	               await app.edit_inline_text(inline_message_id=call.inline_message_id, text=f"**Hello {call.from_user.first_name} Welcome to Wenos Self help.\nPlease select the section you want:**", reply_markup=mark2)
 
 	          elif call.data.split("-")[0] == "global_person1":
-	               await app.edit_inline_text(inline_message_id=call.inline_message_id, text=fahelp1, reply_markup=dast1)
+	               kb = InlineKeyboardMarkup([
+	                    [InlineKeyboardButton("● صفحه بعد ●", callback_data=f'global_person1b-{call.from_user.id}')],
+	                    [InlineKeyboardButton("● بازگشت ●", callback_data=f'back1-{call.from_user.id}')]
+	               ])
+	               await app.edit_inline_text(inline_message_id=call.inline_message_id, text=fahelp1, reply_markup=kb)
+
+	          elif call.data.split("-")[0] == "global_person1b":
+	               kb = InlineKeyboardMarkup([
+	                    [InlineKeyboardButton("● صفحه قبل ●", callback_data=f'global_person1-{call.from_user.id}')],
+	                    [InlineKeyboardButton("● بازگشت ●", callback_data=f'back1-{call.from_user.id}')]
+	               ])
+	               await app.edit_inline_text(inline_message_id=call.inline_message_id, text=fahelp1b, reply_markup=kb)
 
 	          elif call.data.split("-")[0] == "profile1":
 	               await app.edit_inline_text(inline_message_id=call.inline_message_id, text=fahelp2, reply_markup=dast1)
