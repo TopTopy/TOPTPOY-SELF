@@ -8,4 +8,4 @@ COPY . .
 ENV PYTHONUNBUFFERED=1
 ENV DATA_DIR=/data
 RUN mkdir -p /data/sessions /data/selfs
-CMD ["python", "bot.py"]
+CMD ["python", "start.py"]

@@ -6,10 +6,12 @@
 
 | سرویس | دستور | توضیح |
 |--------|--------|--------|
-| **bot** (اصلی) | `python bot.py` | سلف‌ساز |
-| **helper** (اختیاری) | `python helper.py` | ربات هلپر (سرویس دوم از همین ریپو) |
+| **یک سرویس** | `python start.py` | هم `bot.py` و هم `helper.py` با هم |
 
-برای هلپر: New Service → همان ریپو → Start Command: `python helper.py`
+Start Command روی Railway:
+```bash
+python start.py
+```
 
 ## ۲) PostgreSQL
 
