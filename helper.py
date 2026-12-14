@@ -3,7 +3,6 @@ from pyrogram.types import *
 from pyrogram.raw import functions, base, types
 from colorama import Fore
 import requests
-import pymysql
 import json
 import sys
 import os

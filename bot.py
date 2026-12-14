@@ -16,7 +16,6 @@ import html
 
 import zipfile
 
-import pymysql  # kept for compatibility; db.py uses psycopg
 
 import shutil
 
