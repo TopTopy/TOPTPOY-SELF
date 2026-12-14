@@ -499,9 +499,6 @@ def build_react_submenu(owner, uid, ctx=0):
     return text, kb
 
 
-ext, kb
-
-
 def build_page(owner, uid, ctx, key):
     if key == "acc":
         return build_account_page(owner, uid, ctx)
