@@ -42,8 +42,7 @@ from telethon.tl.types import DocumentAttributeVideo
 from collections import defaultdict
 from telethon import errors
 import html as python_html
-import psycopg
-from psycopg.types.json import Jsonb
+import sqlite3
 
 logging.getLogger("telethon").setLevel(logging.CRITICAL)
 
@@ -52,20 +51,25 @@ DOWNLOAD_PATH = os.path.join(BASE_DIR, "downloads")
 os.makedirs(DOWNLOAD_PATH, exist_ok=True)
 
 # ---------------------------------------------------------------------------
-# Postgres connection (Railway's Postgres plugin sets DATABASE_URL)
+# Database: Postgres when DATABASE_URL is set (Railway), otherwise a local
+# SQLite file inside DATA_DIR (for running on your own machine).
 # ---------------------------------------------------------------------------
 PG_DSN = os.environ.get("DATABASE_URL", "")
-if not PG_DSN:
-    raise RuntimeError(
-        "DATABASE_URL environment variable is not set. "
-        "Add a Postgres plugin on Railway and attach it to this service."
-    )
+USE_PG = bool(PG_DSN)
 
-pg_conn = psycopg.connect(PG_DSN, autocommit=False)
+if USE_PG:
+    import psycopg
+    from psycopg.types.json import Jsonb
+    pg_conn = psycopg.connect(PG_DSN, autocommit=False)
+else:
+    SQLITE_PATH = os.path.join(BASE_DIR, "self.db")
+    pg_conn = sqlite3.connect(SQLITE_PATH, check_same_thread=False)
+    print(f"[db] DATABASE_URL not set, using local SQLite: {SQLITE_PATH}")
 
 
 def _ensure_config_table():
-    with pg_conn.cursor() as cur:
+    cur = pg_conn.cursor()
+    if USE_PG:
         cur.execute(
             """
             CREATE TABLE IF NOT EXISTS self_config (
@@ -78,23 +82,40 @@ def _ensure_config_table():
             "INSERT INTO self_config (id, data) VALUES (1, '{}'::jsonb) "
             "ON CONFLICT (id) DO NOTHING"
         )
+    else:
+        cur.execute(
+            "CREATE TABLE IF NOT EXISTS self_config ("
+            "id INTEGER PRIMARY KEY, data TEXT NOT NULL DEFAULT '{}')"
+        )
+        cur.execute("INSERT OR IGNORE INTO self_config (id, data) VALUES (1, '{}')")
+    cur.close()
     pg_conn.commit()
 
 
 def load_config():
     _ensure_config_table()
-    with pg_conn.cursor() as cur:
-        cur.execute("SELECT data FROM self_config WHERE id = 1")
-        row = cur.fetchone()
-        return (row[0] if row and row[0] else {}) or {}
+    cur = pg_conn.cursor()
+    cur.execute("SELECT data FROM self_config WHERE id = 1")
+    row = cur.fetchone()
+    cur.close()
+    if not row or not row[0]:
+        return {}
+    val = row[0]
+    if isinstance(val, (str, bytes)):
+        val = json.loads(val)
+    return val or {}
 
 
 def save_config():
-    with pg_conn.cursor() as cur:
+    cur = pg_conn.cursor()
+    if USE_PG:
+        cur.execute("UPDATE self_config SET data = %s WHERE id = 1", (Jsonb(config),))
+    else:
         cur.execute(
-            "UPDATE self_config SET data = %s WHERE id = 1",
-            (Jsonb(config),),
+            "UPDATE self_config SET data = ? WHERE id = 1",
+            (json.dumps(config, ensure_ascii=False),),
         )
+    cur.close()
     pg_conn.commit()
 
 
@@ -702,9 +723,10 @@ class _PGMessagesDB:
         self.conn = conn
 
     def execute(self, sql, params=()):
-        pg_sql = sql.replace("?", "%s")
+        if USE_PG:
+            sql = sql.replace("?", "%s")
         cur = self.conn.cursor()
-        cur.execute(pg_sql, params)
+        cur.execute(sql, params)
         return cur
 
     def commit(self):
@@ -730,7 +752,8 @@ db.execute(
     )
     """
 )
-db.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to BIGINT")
+if USE_PG:
+    db.execute("ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to BIGINT")
 db.execute("CREATE INDEX IF NOT EXISTS idx_date ON messages(date)")
 db.commit()
 
