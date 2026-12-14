@@ -429,9 +429,9 @@ def build_self_manager_menu(owner, uid, ctx=0, page: int = 1):
 
         kb = [
             [_tog("anti_delete", "ضد حذف"), _tog("anti_edit", "ضد ویرایش")],
-            [_btn("بازی میو", up._cb(owner, "mg", "", "", ctx), "g")],
+            [_btn("بازی میو", up._cb(owner, "mg", "", "", ctx), "b")],
             [_tog("pm_lock", "قفل پیوی"), _tog("force_join", "عضویت اجباری")],
-            [_btn("انمی", up._cb(owner, "en", "", "", ctx), "r")],
+            [_btn("انمی", up._cb(owner, "en", "", "", ctx), "b")],
         ]
         prev_p = 2
         next_p = 4 if total >= 4 else 1
