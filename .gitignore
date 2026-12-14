@@ -1,8 +1,0 @@
-sessions/
-selfs/
-__pycache__/
-*.pyc
-.env
-data/
-*.session
-*.session-journal
