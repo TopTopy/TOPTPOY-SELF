@@ -88,24 +88,27 @@ def install_self(user_id):
     The repo ships the unpacked tree in source/. source/Self.zip is used only if present.
     """
     dest = f"selfs/self-{user_id}"
-    if os.path.isfile(os.path.join(dest, "self.py")):
-        return dest
-    os.makedirs(dest, exist_ok=True)
-    zip_path = "source/Self.zip"
-    if os.path.isfile(zip_path):
-        with zipfile.ZipFile(zip_path, "r") as extract:
-            extract.extractall(dest)
-        return dest
-    src = "source"
-    if not os.path.isfile(os.path.join(src, "self.py")):
-        raise FileNotFoundError("source/self.py is missing")
-    for name in os.listdir(src):
-        s = os.path.join(src, name)
-        d = os.path.join(dest, name)
-        if os.path.isdir(s):
-            shutil.copytree(s, d, dirs_exist_ok=True)
+    if not os.path.isfile(os.path.join(dest, "self.py")):
+        os.makedirs(dest, exist_ok=True)
+        zip_path = "source/Self.zip"
+        if os.path.isfile(zip_path):
+            with zipfile.ZipFile(zip_path, "r") as extract:
+                extract.extractall(dest)
         else:
-            shutil.copy2(s, d)
+            src = "source"
+            if not os.path.isfile(os.path.join(src, "self.py")):
+                raise FileNotFoundError("source/self.py is missing")
+            for name in os.listdir(src):
+                s = os.path.join(src, name)
+                d = os.path.join(dest, name)
+                if os.path.isdir(s):
+                    shutil.copytree(s, d, dirs_exist_ok=True)
+                else:
+                    shutil.copy2(s, d)
+    # always refresh self.py so a running install picks up startup fixes
+    patched = os.path.join("source", "self.py")
+    if os.path.isfile(patched):
+        shutil.copy2(patched, os.path.join(dest, "self.py"))
     return dest
 
 

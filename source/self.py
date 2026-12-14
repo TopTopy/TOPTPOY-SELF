@@ -131,7 +131,10 @@ love = []
 fal = []
 mutey = []
 tabchitimer = []
-imdb = IMDb()
+try:
+    imdb = IMDb("https")
+except Exception:
+    imdb = None
 mov_titles = [
     "long imdb title",
     "long imdb canonical title",
